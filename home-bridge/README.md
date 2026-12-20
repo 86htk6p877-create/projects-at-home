@@ -39,6 +39,7 @@ home-bridge/
 │   │   └── unifi.ts          # Match webhook routes and identify crossings
 │   └── utils/
 │       └── logger.ts         # Add local timestamps to log messages
+├── tests/                   # Offline checks and simulated Ring responses
 ├── AGENTS.md                 # Project engineering instructions
 ├── README.md                 # Setup and manual checks
 ├── ROADMAP.md                # Development and verification plan
@@ -201,5 +202,16 @@ curl -i -H 'Content-Type: application/json' --data '{' http://localhost:8080/uni
 URLs must match exactly. A trailing slash or query string produces a 404.
 Stop your foreground test server with Ctrl+C.
 
-These checks are manual. The test script in [package.json](package.json)
-is a placeholder. See the [project guidelines](AGENTS.md) before contributing.
+## Automated checks
+
+From the Home Bridge directory, run `npm test` to build and run the retained
+credential recovery, discovery and webhook checks with Node’s test runner.
+The tests use temporary home directories, child processes and a loopback
+port assigned by the OS. They target Linux and need no real account or hardware.
+The interruption checks deliberately terminate their own test processes.
+
+Run `npm run test:login` separately to exercise hidden prompts and token
+rotation against simulated responses. This terminal check uses Python 3
+and the `pexpect` module (Debian package `python3-pexpect`).
+
+See the [project guidelines](AGENTS.md) before contributing.
