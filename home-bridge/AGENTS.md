@@ -33,7 +33,10 @@ Raspberry Pi OS on ARM64, Node.js 24 and strict TypeScript with ES modules.
 
 ## Verification
 
-Run `npm run build` from this directory after code changes. Edit TypeScript
-in `src/` and treat `dist/` as generated output. Check the test script in
-`package.json` before relying on `npm test`. Report automated checks and
-live hardware observations separately.
+- Edit TypeScript in `src/`. Treat `dist/` as generated output.
+- Run `npm test` here after code changes. It builds the project first.
+- Also run `npm run test:login` when changing credentials, authentication
+  or the login prompts. Report a skipped check if Python or pexpect is missing.
+- Keep offline tests separate from live Ring commands and the running bridge.
+  See [automated checks](README.md#automated-checks) for the coverage and
+  [shared testing guidelines](../engineering-standards/STYLE.md#tests) for conventions.

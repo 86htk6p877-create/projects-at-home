@@ -39,6 +39,7 @@ home-bridge/
 │   │   └── unifi.ts          # Match webhook routes and identify crossings
 │   └── utils/
 │       └── logger.ts         # Add local timestamps to log messages
+├── tests/                   # Offline checks and simulated Ring responses
 ├── AGENTS.md                 # Project engineering instructions
 ├── README.md                 # Setup and manual checks
 ├── ROADMAP.md                # Development and verification plan
@@ -201,5 +202,59 @@ curl -i -H 'Content-Type: application/json' --data '{' http://localhost:8080/uni
 URLs must match exactly. A trailing slash or query string produces a 404.
 Stop your foreground test server with Ctrl+C.
 
-These checks are manual. The test script in [package.json](package.json)
-is a placeholder. See the [project guidelines](AGENTS.md) before contributing.
+## Automated checks
+
+Run the following commands from `home-bridge/` on Linux after installing
+the [project dependencies](#build-and-run). Both commands build the
+TypeScript source first. You can leave the live bridge running.
+
+| Command | Requirements | Passing result |
+| --- | --- | --- |
+| `npm test` | Node.js 24, npm, child processes and local loopback access | Node reports zero failures and exits successfully |
+| `npm run test:login` | Same toolchain plus Python 3 and `pexpect` | A `PASS` line and a successful exit |
+
+Run both for credential changes. The login check is separate because it
+uses a pseudo-terminal, a simulated terminal that lets the test type input
+and check what a user would see. On Raspberry Pi OS the package is
+`python3-pexpect`. Check availability with `python3 -c "import pexpect"`.
+
+### What the checks cover
+
+| Test | Behaviour checked |
+| --- | --- |
+| [Credential storage](tests/credentials.test.mjs) | Private permissions, recovery before and after replacement, overlapping reads, failed writes and link rejection |
+| [Device discovery](tests/discovery.test.mjs) | Simulated device states, missing hub, offline hub, timeout, API failure, token updates and output redaction |
+| [HTTP receiver](tests/http.test.mjs) | GET routing, unmatched URLs, valid and malformed POST bodies and both sides of the 64 KiB limit |
+| [Interactive login](tests/ring-login.py) | Hidden input, two-factor prompts, token rotation across processes and preservation after rejection |
+
+The [temporary home helper](tests/temp-home.mjs) isolates the Node credential
+and discovery checks. Login creates its own temporary home. The
+[login fixture](tests/fixtures/auth.cjs) replaces Ring HTTP responses and the
+[discovery fixture](tests/fixtures/discovery.mjs) simulates the inventory
+and Alarm hub. Use only fictional values in these files.
+
+The storage check deliberately kills its own child processes during a write.
+This verifies process interruption. Power loss on the Pi requires a separate
+hardware check. The HTTP check starts a temporary loopback server on an
+OS-assigned port. No live device credentials are needed.
+
+### Isolate a failure
+
+Build once, then run the relevant file directly. For example, to repeat
+only the discovery checks, run the following from `home-bridge/`.
+
+```sh
+npm run build
+node --test tests/discovery.test.mjs
+```
+
+If the build fails, resolve compiler errors before running individual files
+so you do not test stale JavaScript. For `EPERM` errors, check permission to
+launch child processes and bind a local socket. For a missing `pexpect`
+module, check the Python installation used by the terminal.
+
+The offline suite does not verify live Ring access, physical chime activation,
+door transitions or camera delivery. The [credential checkpoint](#ring-credential-checkpoint)
+and [device discovery](#ring-device-discovery) contact Ring and can rotate
+the saved token. Run them separately. See the [testing guidelines](../engineering-standards/STYLE.md#tests)
+before adding checks.

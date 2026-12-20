@@ -66,11 +66,11 @@ manual checks. A checked box covers only the work described on that line.
 - [ ] Verify a real crossing rings the chime once and preserves push notifications.
 - [ ] Test recovery after cloud or network failures.
 
-### Automated regression tests after hardware verification
+### Automated regression tests
 
-- [ ] Replace the placeholder test script with Node's built-in test runner.
-- [ ] Test GET success and unmatched routes on an isolated loopback port.
-- [ ] Test valid and malformed JSON and bodies of 65,535, 65,536 and 65,537 bytes.
+- [x] Replace the placeholder test script with Node's built-in test runner.
+- [x] Test GET success and unmatched routes on an isolated loopback port.
+- [x] Test valid and malformed JSON and bodies of 65,535, 65,536 and 65,537 bytes.
 
 ## 7. Monitoring and deployment
 
