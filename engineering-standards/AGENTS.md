@@ -18,6 +18,9 @@
 
 ## Verification and review
 
+- Retain useful development checks alongside the change they verify. Follow
+  the [testing guidelines](STYLE.md#tests) and update the project README
+  when test commands, dependencies or coverage change.
 - Build and test each code change. For documentation, check the diff,
   examples and links. Report failed or skipped checks and the reason.
 - Show the diff and actual results. Distinguish implementation, automated

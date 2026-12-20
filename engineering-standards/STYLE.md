@@ -56,11 +56,40 @@ Project-specific conventions take precedence.
 
 ## Tests
 
-- Make tests deterministic. Control time and simulate external devices
-  when testing application decisions.
-- Cover normal operation, failure paths and boundaries. For an inclusive
-  size limit, test one byte below, exactly at and one byte above the limit.
-- Add a regression test when fixing a reproducible defect.
+### What to retain
+
+- Keep useful checks written during development in the same pull request
+  as the behaviour they exercise. Adapt a working diagnostic before
+  writing another test for the same case.
+- For a reproducible defect, preserve the smallest reliable reproduction.
+  Confirm it fails before the fix and passes afterwards when practical.
+- Cover normal operation, failures and boundaries relevant to the change.
+  For an inclusive byte limit, check one byte below, at and above the limit.
+
+### How to write a test
+
+- Name the behaviour, condition and expected result. For example,
+  `A crossing during cooldown leaves the original deadline unchanged`.
+- Arrange the initial state, perform the action, then assert observable
+  results. Check important side effects, including what must stay unchanged.
+- Keep tests independent of execution order. Control time, simulate external
+  services and use isolated temporary storage. Bound waits and clean up
+  processes, sockets and files even after a failed assertion.
+- Keep default tests offline after installation. Run checks that use real
+  credentials or operate hardware separately and explicitly.
+- Use synthetic fixtures. Describe the device response or failure each
+  fixture represents. Keep secrets and identifying data out of failure output.
+
+### How to document a test
+
+- Give each test file a short header describing its scope and any unusual
+  setup, simulated behaviour or side effects. Explain why a fault is
+  injected and which guarantee the test protects.
+- In the project README, document prerequisites, working directory, commands,
+  expected results and how to isolate a failure. Link to the test files.
+  Explain what still needs hardware verification.
+- In the pull request, report commands run, outcomes and skipped checks.
+  Separate simulated results from observations on real devices.
 
 ## TypeScript
 
