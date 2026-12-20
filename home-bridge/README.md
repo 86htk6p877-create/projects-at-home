@@ -22,6 +22,8 @@ camera events. GET remains diagnostic because it carries no camera or object typ
 ```text
 home-bridge/
 ├── src/
+│   ├── cli/
+│   │   └── ring-auth.ts      # Interactive login and saved-token check
 │   ├── index.ts              # Connect the modules and start the server
 │   ├── config.ts             # Network, camera and cooldown settings
 │   ├── core/
@@ -30,6 +32,8 @@ home-bridge/
 │   │   ├── server.ts         # HTTP responses and error handling
 │   │   └── request.ts        # Limit request size and parse JSON
 │   ├── integrations/
+│   │   ├── ring/
+│   │   │   └── credentials.ts # Private refresh token storage
 │   │   └── unifi.ts          # Match webhook routes and identify crossings
 │   └── utils/
 │       └── logger.ts         # Add local timestamps to log messages
@@ -103,6 +107,31 @@ npm start
 - `npm run build` compiles TypeScript from `src/` into JavaScript in `dist/`.
 - `npm start` runs the compiled server in the foreground. After editing the
   source, rebuild and restart your test instance to pick up changes.
+
+## Ring credential checkpoint
+
+Run these commands one at a time from the Home Bridge directory on the Pi.
+Use a private terminal and the same Linux user for both commands. Neither
+command starts the receiver or activates devices. Only run one at a time.
+
+```sh
+npm run build
+npm run ring:login
+npm run ring:verify
+```
+
+Login prompts for the Ring email, password and, if requested, a verification
+code. Input stays hidden. A successful login replaces the stored refresh token.
+Verification runs in a fresh process and contacts Ring using the saved token.
+Each successful command saves the latest token. Run verification again to
+confirm the replacement works without another interactive sign-in.
+
+The token is plain text in `~/.config/home-bridge/ring-refresh-token`.
+The directory and file use owner-only permissions. Keep the file private,
+including any temporary files left after an interruption. Never paste a token
+into a command, issue or log. If verification fails, check connectivity and
+file permissions before repeating login. These commands exit after one
+exchange. The running receiver does not yet renew credentials.
 
 ## Test the receiver
 
