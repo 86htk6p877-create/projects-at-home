@@ -1,4 +1,17 @@
-/** Read bounded HTTP bodies before vendor-specific validation. */
+/**
+ * @file request.ts
+ * @brief Read size-limited JSON request bodies.
+ *
+ * Responsibilities
+ * - Count incoming bytes and distinguish invalid JSON from oversized input.
+ *
+ * Design considerations
+ * - Preserve the socket for an error response. The caller validates the parsed
+ *   value against its own schema.
+ *
+ * Dependencies
+ * - Node.js HTTP request streams and buffers.
+ */
 
 import type { IncomingMessage } from "node:http";
 

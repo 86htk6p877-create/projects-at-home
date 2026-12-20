@@ -32,7 +32,6 @@ home-bridge/
 │   │   ├── server.ts         # HTTP responses and error handling
 │   │   └── request.ts        # Limit request size and parse JSON
 │   ├── integrations/
-│   │   ├── README.md        # Vendor boundaries and credential lifecycle
 │   │   ├── ring/
 │   │   │   └── credentials.ts # Private refresh token storage
 │   │   └── unifi.ts          # Match webhook routes and identify crossings
@@ -46,11 +45,11 @@ home-bridge/
 └── tsconfig.json             # TypeScript compiler settings
 ```
 
-See the [integration guide](src/integrations/README.md) for webhook routing and token recovery.
-
 ## Runtime architecture
 
-The controller evaluates each person crossing in a POST request separately.
+The UniFi handler checks each POST trigger independently and forwards the
+camera ID for each person crossing to the controller. An HTTP 200 response
+confirms the request was processed, even if no trigger qualified.
 All cameras are eligible by default. If `CHIME_CAMERA_IDS` is set, only
 cameras on that list can trigger the chime.
 The dashed arrow shows the planned connection to the physical chime.
@@ -113,9 +112,10 @@ npm start
 
 ## Ring credential checkpoint
 
-Run these commands one at a time from the Home Bridge directory on the Pi.
+Run the [authentication CLI](src/cli/ring-auth.ts) from the Home Bridge directory on the Pi.
 Use a private terminal and the same Linux user for both commands. Neither
-command starts the receiver or activates devices. Only run one at a time.
+command starts the receiver or activates devices. Run one exchange at a time
+to avoid competing token rotations.
 
 ```sh
 npm run build
@@ -135,6 +135,22 @@ including any temporary files left after an interruption. Never paste a token
 into a command, issue or log. If verification fails, check connectivity and
 file permissions before repeating login. These commands exit after one
 exchange. The running receiver does not yet renew credentials.
+
+### Token storage and recovery
+
+The [credential store](src/integrations/ring/credentials.ts) writes a private
+temporary file, syncs it to storage, renames it over the previous token and
+syncs the directory. A reader that detects a detached file reopens the path.
+
+Use local storage on one Pi. On each load or save the store checks the writer
+process ID in recognized temporary filenames. It removes files left by exited
+writers and preserves files with active or unknown writers, including older
+filenames without a process ID.
+
+If the Pi stops after Ring rotates the token but before the replacement reaches
+disk, the saved token may be invalid. Try verification first. If Ring rejects
+the saved token, repeat the interactive login. Keep credentials and real
+webhook payloads out of logs, fixtures and reviews.
 
 ## Test the receiver
 

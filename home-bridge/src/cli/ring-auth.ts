@@ -1,4 +1,17 @@
-/** Run a single interactive login or saved-token exchange from the command line. */
+/**
+ * @file ring-auth.ts
+ * @brief Run one Ring login or saved-token verification.
+ *
+ * Responsibilities
+ * - Collect hidden input when needed and persist the latest refresh token.
+ *
+ * Design considerations
+ * - Run one exchange at a time. Library errors may expose account details, so
+ *   report only the failed step.
+ *
+ * Dependencies
+ * - Node.js terminal streams, Ring REST client and credential store.
+ */
 
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";

@@ -1,4 +1,17 @@
-/** Translate webhook handler results and failures into HTTP responses. */
+/**
+ * @file server.ts
+ * @brief Map webhook handler outcomes to HTTP responses.
+ *
+ * Responsibilities
+ * - Log requests and translate route matches and errors into status codes.
+ *
+ * Design considerations
+ * - The caller starts the listener. A successful response confirms request
+ *   handling and says nothing about device activation.
+ *
+ * Dependencies
+ * - Node.js HTTP, http-status-codes, request errors and logger.
+ */
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { StatusCodes } from "http-status-codes";
