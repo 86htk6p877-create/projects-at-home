@@ -13,9 +13,9 @@
  * - Ring inventory and Alarm APIs.
  */
 
-import { ChimeModel, Location, RingDeviceType, type RingApi } from "ring-client-api";
+import { ChimeModel, Location, RingDeviceType, type RingApi, type RingDevice } from "ring-client-api";
 
-type ContactState = "open" | "closed" | "unknown";
+export type ContactState = "open" | "closed" | "unknown";
 
 export interface Inventory {
     chimes: string[];
@@ -25,47 +25,56 @@ export interface Inventory {
 }
 
 /** Keep an absent or malformed contact reading distinct from a closed contact. */
-function contactState(faulted: unknown): ContactState {
+export function contactState(faulted: unknown): ContactState {
     if (faulted === true) return "open";
     if (faulted === false) return "closed";
     return "unknown";
 }
 
-/** Report inventory without names, identifiers, addresses or raw API responses. */
-export async function discoverDevices(api: RingApi, deadline: Promise<never>): Promise<Inventory> {
+/** Keep Alarm connections open only while the caller uses the discovered contacts. */
+export async function withContacts<T>(
+    api: RingApi,
+    deadline: Promise<never>,
+    use: (inventory: Inventory, contacts: RingDevice[]) => Promise<T>
+): Promise<T> {
     const { chimes, baseStations } = await Promise.race([api.fetchRingDevices(), deadline]);
-    const inventory: Inventory = {
-        chimes: chimes.map(({ kind }) => ChimeModel[kind] ?? "Unknown chime"),
-        baseStations: baseStations.length,
-        contacts: [],
-        incomplete: false
-    };
-    if (!baseStations.length) return inventory;
-
-    // getLocations() also registers for push notifications. Only open Alarm connections.
     const pending = new Set(baseStations.map(station => station.location_id));
-    const locations = await Promise.race([api.fetchRawLocations(), deadline]);
-    for (const details of locations) {
-        if (!pending.has(details.location_id)) continue;
-        const location = new Location(details, [], [], [], {
-            hasHubs: true,
-            hasAlarmBaseStation: true
-        }, api.restClient);
-        try {
-            const devices = await Promise.race([location.getDevices(), deadline]);
-            for (const device of devices) {
-                if (device.deviceType === RingDeviceType.ContactSensor) {
-                    inventory.contacts.push(contactState(device.data.faulted));
-                }
+    const connections: Location[] = [];
+    const contacts: RingDevice[] = [];
+
+    try {
+        // Avoid the push registration performed by getLocations().
+        const locations = pending.size
+            ? await Promise.race([api.fetchRawLocations(), deadline])
+            : [];
+        for (const details of locations) {
+            if (!pending.has(details.location_id)) continue;
+            const location = new Location(details, [], [], [], {
+                hasHubs: true,
+                hasAlarmBaseStation: true
+            }, api.restClient);
+            connections.push(location);
+            try {
+                const devices = await Promise.race([location.getDevices(), deadline]);
+                contacts.push(...devices.filter(device => device.deviceType === RingDeviceType.ContactSensor));
+                pending.delete(details.location_id);
+            } catch {
+                // A missing response leaves this location pending and the snapshot incomplete.
+                continue;
             }
-            pending.delete(details.location_id);
-        } catch {
-            // Leave this location pending so the summary flags missing data.
-            inventory.incomplete = true;
-        } finally {
-            location.disconnect();
         }
+        return await use({
+            chimes: chimes.map(({ kind }) => ChimeModel[kind] ?? "Unknown chime"),
+            baseStations: baseStations.length,
+            contacts: contacts.map(device => contactState(device.data.faulted)),
+            incomplete: pending.size > 0
+        }, contacts);
+    } finally {
+        for (const location of connections) location.disconnect();
     }
-    inventory.incomplete ||= pending.size > 0;
-    return inventory;
+}
+
+/** Report inventory without names, identifiers, addresses or raw API responses. */
+export function discoverDevices(api: RingApi, deadline: Promise<never>): Promise<Inventory> {
+    return withContacts(api, deadline, async inventory => inventory);
 }
