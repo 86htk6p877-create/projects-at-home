@@ -45,11 +45,25 @@ async function requestPlayback(device: Chime): Promise<void> {
 
 let nextChimeAtMs = 0;
 let doorSuppressedUntilMs = 0;
+let doorNotice: NodeJS.Timeout | undefined;
+let cooldownNotice: NodeJS.Timeout | undefined;
+
+/** Notifications are diagnostic. Only the monotonic deadlines control playback. */
+function announceWindow(reason: SuppressionReason, durationMs: number): NodeJS.Timeout {
+    const millisecondsPerSecond = 1000;
+    log(`Suppression started: ${reason} (${durationMs / millisecondsPerSecond}s)`);
+    const notice = setTimeout(() => log(`Suppression ended: ${reason}`), durationMs);
+    // A pending notice should never delay shutdown.
+    notice.unref();
+    return notice;
+}
 
 /** Restart the exit window independently of chime activity. */
 export function handleFrontDoorOpened(): void {
     doorSuppressedUntilMs = performance.now() + DOOR_OPEN_SUPPRESSION_MS;
-    log("Front door opened: exit suppression started");
+    log("Front door opened");
+    clearTimeout(doorNotice);
+    doorNotice = announceWindow(SuppressionReason.DoorRecentlyOpened, DOOR_OPEN_SUPPRESSION_MS);
 }
 
 /** Report the first applicable reason without extending either deadline. */
@@ -84,6 +98,8 @@ export function handlePersonCrossing(cameraId: string): void {
 
     // Reserve the shared window before any future asynchronous chime operation.
     nextChimeAtMs = nowMs + CHIME_COOLDOWN_MS;
+    clearTimeout(cooldownNotice);
+    cooldownNotice = announceWindow(SuppressionReason.CooldownActive, CHIME_COOLDOWN_MS);
     if (LIVE_CHIME && chime) void requestPlayback(chime);
     else log("Chime simulation: would ring");
 }

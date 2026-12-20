@@ -133,6 +133,11 @@ Crossings remain logged. The first matching reason wins in this order:
 camera exclusion, recent door opening, then chime cooldown. Only a playback decision
 starts the cooldown. Both timers reset when the receiver restarts.
 
+Each timed suppression logs its reason at the start and end, even without
+another crossing. Reopening replaces the pending door expiry message.
+When windows overlap, each end message applies only to the named reason.
+The cooldown starts before cloud acknowledgement.
+
 For a live check with the alarm disarmed, open the door and cross the camera
 line. Expect `Chime suppressed: door recently opened`. Cross again after both
 windows expire and expect one ring in the selected mode. If the camera event arrives before
@@ -305,6 +310,7 @@ and check what a user would see. On Raspberry Pi OS the package is
 | Test | Behaviour checked |
 | --- | --- |
 | [Credential storage](tests/credentials.test.mjs) | Private permissions, recovery before and after replacement, overlapping reads, failed writes and link rejection |
+| [Suppression logs](tests/suppression-logs.test.mjs) | Independent expiry messages and door timer resets |
 | [Live controller](tests/live-chime.test.mjs) | Readiness, pending playback, failure and suppression |
 | [Chime playback](tests/chime.test.mjs) | Simulated target selection, request contents, timeout and failure handling |
 | [Door suppression](tests/front-door.test.mjs) | Sensor selection, reopening, reason priority and exact timer boundaries |
