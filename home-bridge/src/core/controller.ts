@@ -1,6 +1,6 @@
 /**
  * @file controller.ts
- * @brief Decide when a person crossing should simulate a ring.
+ * @brief Decide when a person crossing should request playback.
  *
  * Responsibilities
  * - Log detections and apply camera eligibility, door suppression and cooldown.
@@ -14,13 +14,33 @@
  */
 
 import { performance } from "node:perf_hooks";
-import { CHIME_CAMERA_IDS, CHIME_COOLDOWN_MS, DOOR_OPEN_SUPPRESSION_MS } from "../config.js";
+import { LIVE_CHIME, CHIME_CAMERA_IDS, CHIME_COOLDOWN_MS, DOOR_OPEN_SUPPRESSION_MS } from "../config.js";
 import { log } from "../utils/logger.js";
 
 export enum SuppressionReason {
     CameraExcluded = "camera excluded",
     DoorRecentlyOpened = "door recently opened",
     CooldownActive = "cooldown active"
+}
+
+export interface Chime {
+    ring(): Promise<boolean>;
+}
+
+let chime: Chime | undefined;
+
+/** Play only while a live device is available. Keep HTTP independent of cloud latency. */
+export function setChime(device: Chime | undefined): void {
+    chime = device;
+}
+
+/** A timeout may follow audible playback. Keep the cooldown and never retry. */
+async function requestPlayback(device: Chime): Promise<void> {
+    try {
+        log(await device.ring() ? "Chime request accepted" : "Chime skipped: no unique target");
+    } catch {
+        log("Chime request failed or timed out");
+    }
 }
 
 let nextChimeAtMs = 0;
@@ -47,7 +67,7 @@ export function handleLineCrossing(): void {
     log("Line crossing detected");
 }
 
-/** Log each crossing. Only an eligible simulated ring starts a new cooldown. */
+/** Log each crossing. Only an eligible playback decision starts a new cooldown. */
 export function handlePersonCrossing(cameraId: string): void {
     log("Person crossing detected");
     const nowMs = performance.now();
@@ -57,7 +77,13 @@ export function handlePersonCrossing(cameraId: string): void {
         return;
     }
 
+    if (LIVE_CHIME && !chime) {
+        log("Chime skipped: live device unavailable");
+        return;
+    }
+
     // Reserve the shared window before any future asynchronous chime operation.
     nextChimeAtMs = nowMs + CHIME_COOLDOWN_MS;
-    log("Chime simulation: would ring");
+    if (LIVE_CHIME && chime) void requestPlayback(chime);
+    else log("Chime simulation: would ring");
 }
