@@ -17,6 +17,51 @@ crossings to the [controller](src/core/controller.ts) and uses the bounded
 [JSON reader](src/http/request.ts) for POST requests. Both routes have received real
 camera events. GET remains diagnostic because it carries no camera or object type.
 
+## Project structure
+
+```text
+home-bridge/
+├── src/
+│   ├── index.ts              # Connect the modules and start the server
+│   ├── config.ts             # Network, camera and cooldown settings
+│   ├── core/
+│   │   └── controller.ts     # Decide whether to ring or suppress
+│   ├── http/
+│   │   ├── server.ts         # HTTP responses and error handling
+│   │   └── request.ts        # Limit request size and parse JSON
+│   ├── integrations/
+│   │   └── unifi.ts          # Match webhook routes and identify crossings
+│   └── utils/
+│       └── logger.ts         # Add local timestamps to log messages
+├── AGENTS.md                 # Project engineering instructions
+├── README.md                 # Setup and manual checks
+├── ROADMAP.md                # Development and verification plan
+├── package.json              # Dependencies and npm scripts
+├── package-lock.json         # Resolved dependency versions
+└── tsconfig.json             # TypeScript compiler settings
+```
+
+## Runtime architecture
+
+The controller evaluates each person crossing in a POST request separately.
+The dashed arrow shows the planned connection to the physical chime.
+
+```mermaid
+flowchart TD
+    Protect[UniFi Protect] --> Server[HTTP server]
+    Server --> Handler[UniFi webhook handler]
+    Handler -->|GET /unifi/line-crossing| Diagnostic[Log crossing only]
+    Handler -->|POST /unifi/events| Parse[Parse JSON and inspect triggers]
+    Parse -->|Each person crossing| Log[Log person crossing]
+    Log --> Camera{Camera enabled?}
+    Camera -->|No| Excluded[Log camera exclusion]
+    Camera -->|Yes| Cooldown{Shared cooldown active?}
+    Cooldown -->|Yes| Suppress[Log cooldown suppression]
+    Cooldown -->|No| Start[Start 30-second cooldown]
+    Start --> Simulate[Log simulated ring]
+    Start -.-> Ring["Ring Chime (planned)"]
+```
+
 ## Shared chime cooldown
 
 For POST events, the first eligible person crossing logs a simulated ring.
