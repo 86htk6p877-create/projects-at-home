@@ -1,5 +1,7 @@
 // Exercise the real RingChime request builder with a recording transport.
 // No account credentials, network calls or physical playback are involved.
+import { mkdir, writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { temporaryHome } from "./temp-home.mjs";
 import { test } from "node:test";
@@ -29,7 +31,21 @@ test("A single Chime v2 receives one motion request", async () => {
     assert.deepEqual(request.json, { kind: "motion" });
 });
 
-for (const args of [[], ["ding"], ["motion", "extra"]]) {
+test("npm run ring:chime requests motion without arguments", async t => {
+    const home = await temporaryHome(t);
+    const directory = join(home, ".config/home-bridge");
+    await mkdir(directory, { recursive: true });
+    await writeFile(join(directory, "ring-refresh-token"), "dummy-token");
+    const result = spawnSync("npm", ["run", "ring:chime"], {
+        env: { HOME: home, PATH: process.env.PATH, NODE_OPTIONS: "--import=./tests/fixtures/chime.mjs" },
+        encoding: "utf8", timeout: 10_000
+    });
+    assert.ifError(result.error);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.stdout.match(/Simulated motion request/g)?.length, 1);
+});
+
+for (const args of [["motion"], ["ding"], ["motion", "extra"]]) {
     test("Reject invalid playback arguments before login: " + JSON.stringify(args), async t => {
         const home = await temporaryHome(t);
         const result = spawnSync(process.execPath, ["dist/cli/ring-chime.js", ...args], {
@@ -37,7 +53,7 @@ for (const args of [[], ["ding"], ["motion", "extra"]]) {
         });
         assert.ifError(result.error);
         assert.equal(result.status, 1);
-        assert.equal(result.stderr.trim(), "Usage: npm run ring:chime -- motion");
+        assert.equal(result.stderr.trim(), "Usage: npm run ring:chime");
     });
 }
 

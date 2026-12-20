@@ -16,8 +16,8 @@ import { playChime } from "../integrations/ring/chime.js";
 import { withRingSession } from "./ring-session.js";
 
 const args = process.argv.slice(2);
-if (args.length !== 1 || args[0] !== "motion") {
-    console.error("Usage: npm run ring:chime -- motion");
+if (args.length !== 0) {
+    console.error("Usage: npm run ring:chime");
     process.exit(1);
 }
 
