@@ -24,7 +24,8 @@ home-bridge/
 ├── src/
 │   ├── cli/
 │   │   ├── ring-chime.ts     # Request audible playback
-│   │   ├── ring-session.ts   # Manage a one-shot Ring session
+│   │   ├── ring-monitor.ts   # Observe contact transitions
+│   │   ├── ring-session.ts   # Manage a Ring diagnostic session
 │   │   ├── ring-devices.ts   # Print a one-time device snapshot
 │   │   └── ring-auth.ts      # Interactive login and saved-token check
 │   ├── index.ts              # Connect the modules and start the server
@@ -38,6 +39,7 @@ home-bridge/
 │   │   ├── ring/
 │   │   │   ├── chime.ts      # Select the target and request playback
 │   │   │   ├── credentials.ts # Private refresh token storage
+│   │   │   ├── monitor.ts     # Filter repeated contact readings
 │   │   │   └── discovery.ts   # Read chimes, base stations and contacts
 │   │   └── unifi.ts          # Match webhook routes and identify crossings
 │   └── utils/
@@ -89,7 +91,7 @@ the duration. By default all cameras qualify. To restrict them, set the
 list of private `sourceEvent.camera` values. An empty list disables ringing.
 Keep identifiers out of version control.
 
-Ring cloud activation and fully local control remain unverified.
+Standalone Ring cloud playback has been verified. Fully local control remains unverified.
 
 ## Build and run
 
@@ -172,6 +174,24 @@ Contact numbers apply only to the current run. A missing reading appears as
 `unknown`. If a hub fails to respond, the command flags an incomplete
 inventory and exits with a nonzero status. The discovery deadline is 30 seconds.
 
+## Monitor contact sensors
+
+After the credential checkpoint, run `npm run ring:monitor` from this directory.
+This is a live Ring session. Keep the output private and avoid running other
+Ring commands until the monitor exits. The monitor sends no chime or alarm
+commands. It requires a complete Alarm inventory with at least one contact.
+
+The [monitor](src/integrations/ring/monitor.ts) labels each starting state
+as `Initial`, then prints `Change` only when the state changes. A missing
+reading is `UNKNOWN`. Timestamps are UTC receipt times on the Pi. They cannot
+establish the delay from physical movement without a separate time reference.
+
+To identify a contact, use a disarmed system and operate one door at a time.
+Watch for the same contact number to report `OPEN` and then `CLOSED`.
+Numbers apply to this run only. Press Ctrl+C to unsubscribe, disconnect
+and finish saving any rotated credentials. The 30-second discovery deadline
+applies to startup only. The receiver still has no door suppression logic.
+
 ## Physical chime check
 
 **This command can sound the physical chime.** After building and verifying
@@ -240,6 +260,7 @@ and check what a user would see. On Raspberry Pi OS the package is
 | --- | --- |
 | [Credential storage](tests/credentials.test.mjs) | Private permissions, recovery before and after replacement, overlapping reads, failed writes and link rejection |
 | [Chime playback](tests/chime.test.mjs) | Simulated target selection, request contents, timeout and failure handling |
+| [Contact monitor](tests/monitor.test.mjs) | Initial states, duplicate updates, independent contacts, unknown readings and cleanup |
 | [Device discovery](tests/discovery.test.mjs) | Simulated device states, missing hub, offline hub, timeout, API failure, token updates and output redaction |
 | [HTTP receiver](tests/http.test.mjs) | GET routing, unmatched URLs, valid and malformed POST bodies and both sides of the 64 KiB limit |
 | [Interactive login](tests/ring-login.py) | Hidden input, two-factor prompts, token rotation across processes and preservation after rejection |

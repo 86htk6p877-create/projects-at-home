@@ -56,13 +56,14 @@ manual checks. A checked box covers only the work described on that line.
 
 - [x] Discover the second-generation Chime and Alarm base station from the Pi.
 - [x] Read a live snapshot of Ring contact sensor states.
+- [x] Subscribe to contact updates and distinguish initial readings from transitions.
 - [ ] Identify the front door sensor by observing an open and close transition.
 - [x] Store refresh tokens outside version control and keep them out of logs.
 - [x] Complete live Ring login with two-factor authentication on the Pi.
 - [x] Verify saved-token authentication twice in separate processes.
 - [ ] Verify unattended renewal and recovery after a Pi reboot.
 - [x] Exercise the standalone chime command adapter with a simulated transport.
-- [ ] Verify physical chime activation independently of the webhook receiver.
+- [x] Verify physical chime activation independently of the webhook receiver.
 - [ ] Connect the Ring adapter to the controller through the `Chime` interface.
 - [ ] Verify a real crossing rings the chime once and preserves push notifications.
 - [ ] Test recovery after cloud or network failures.
