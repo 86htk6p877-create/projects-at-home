@@ -1,3 +1,5 @@
+/** Start the webhook receiver. Ring authentication runs in a separate process. */
+
 import { HTTP_HOST, HTTP_PORT } from "./config.js";
 import { createHttpServer } from "./http/server.js";
 import { handleUnifiRequest } from "./integrations/unifi.js";

@@ -1,3 +1,5 @@
+/** Store Ring refresh tokens outside the repository using Linux filesystem permissions. */
+
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import { type FileHandle, mkdir, open, readdir, rename, unlink } from "node:fs/promises";
@@ -14,6 +16,7 @@ const TOKEN_PATH = join(DIRECTORY, "ring-refresh-token");
 const TEMP_FILE = /^ring-refresh-token\.([1-9]\d{0,8})\.[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}\.tmp$/;
 const MAX_READ_ATTEMPTS = 3;
 
+/** Strip surrounding whitespace and reject blank tokens before replacing a usable file. */
 function validateToken(token: string): string {
     const trimmed = token.trim();
     if (!trimmed) {
@@ -22,6 +25,7 @@ function validateToken(token: string): string {
     return trimmed;
 }
 
+/** A missing process confirms exit. Treat inaccessible or reused process IDs as active. */
 function writerHasExited(pid: number): boolean {
     try {
         // Signal zero checks existence without interrupting the writer.
@@ -32,6 +36,7 @@ function writerHasExited(pid: number): boolean {
     }
 }
 
+/** Delete only recognized temporary files whose writer has exited on this host. */
 async function removeAbandonedWrites(): Promise<void> {
     for (const entry of await readdir(DIRECTORY, { withFileTypes: true })) {
         const match = TEMP_FILE.exec(entry.name);
@@ -47,6 +52,7 @@ async function removeAbandonedWrites(): Promise<void> {
     }
 }
 
+/** Prepare owner-only storage and recover interrupted writes. The caller closes the handle. */
 async function openPrivateDirectory(): Promise<FileHandle> {
     await mkdir(DIRECTORY, { recursive: true, mode: DIRECTORY_MODE });
     const directory = await open(DIRECTORY, DIRECTORY_FLAGS);
@@ -61,6 +67,7 @@ async function openPrivateDirectory(): Promise<FileHandle> {
     }
 }
 
+/** Read a private regular file. Retry a detached handle and reject missing, linked or empty tokens. */
 export async function loadRefreshToken(): Promise<string> {
     await using directory = await openPrivateDirectory();
     for (let attempt = 0; attempt < MAX_READ_ATTEMPTS; attempt++) {
@@ -77,6 +84,7 @@ export async function loadRefreshToken(): Promise<string> {
     throw new Error("Ring token changed repeatedly during read");
 }
 
+/** Replace the token atomically. A directory sync failure can occur after replacement. */
 export async function saveRefreshToken(token: string): Promise<void> {
     const value = validateToken(token);
     await using directory = await openPrivateDirectory();

@@ -1,8 +1,11 @@
+/** Read bounded HTTP bodies before vendor-specific validation. */
+
 import type { IncomingMessage } from "node:http";
 
 export class PayloadTooLargeError extends Error {}
 export class InvalidJsonError extends Error {}
 
+/** Parse a body up to and including limitBytes. Reject oversize and malformed JSON separately. */
 export async function readJson(request: IncomingMessage, limitBytes: number): Promise<unknown> {
     const chunks: Buffer[] = [];
     let sizeBytes = 0;

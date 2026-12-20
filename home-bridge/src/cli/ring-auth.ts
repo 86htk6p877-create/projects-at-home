@@ -1,3 +1,5 @@
+/** Run a single interactive login or saved-token exchange from the command line. */
+
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import { RingRestClient } from "ring-client-api/rest-client";
@@ -7,6 +9,7 @@ import { loadRefreshToken, saveRefreshToken } from "../integrations/ring/credent
 // Ring errors may include account details. Report only the failed step.
 useLogger({ logInfo() {}, logError() {} });
 
+/** Read a nonempty value without terminal echo. Preserve password whitespace. */
 async function promptHidden(label: string): Promise<string> {
     if (!process.stdin.isTTY || !process.stdout.isTTY) {
         throw new Error("An interactive terminal is required");
@@ -30,6 +33,7 @@ async function promptHidden(label: string): Promise<string> {
     }
 }
 
+/** Exchange credentials, prompt for a second factor only during login and always close the client. */
 async function authenticate(client: RingRestClient, interactive: boolean): Promise<string> {
     try {
         const auth = await client.getCurrentAuth();
@@ -44,6 +48,7 @@ async function authenticate(client: RingRestClient, interactive: boolean): Promi
     }
 }
 
+/** Persist the returned token before reporting success. Report failures without account details. */
 async function main(): Promise<void> {
     const mode = process.argv[2];
     if (mode !== "login" && mode !== "verify") {

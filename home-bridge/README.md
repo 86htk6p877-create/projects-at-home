@@ -32,6 +32,7 @@ home-bridge/
 │   │   ├── server.ts         # HTTP responses and error handling
 │   │   └── request.ts        # Limit request size and parse JSON
 │   ├── integrations/
+│   │   ├── README.md        # Vendor boundaries and credential lifecycle
 │   │   ├── ring/
 │   │   │   └── credentials.ts # Private refresh token storage
 │   │   └── unifi.ts          # Match webhook routes and identify crossings
@@ -44,6 +45,8 @@ home-bridge/
 ├── package-lock.json         # Resolved dependency versions
 └── tsconfig.json             # TypeScript compiler settings
 ```
+
+See the [integration guide](src/integrations/README.md) for webhook routing and token recovery.
 
 ## Runtime architecture
 
