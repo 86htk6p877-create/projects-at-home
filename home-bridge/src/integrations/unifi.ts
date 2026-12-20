@@ -1,4 +1,17 @@
-/** Translate UniFi Protect webhooks into calls to the application controller. */
+/**
+ * @file unifi.ts
+ * @brief Interpret UniFi Protect webhooks.
+ *
+ * Responsibilities
+ * - Match the GET and POST routes and forward eligible trigger data.
+ *
+ * Design considerations
+ * - Inspect triggers independently. The controller owns camera selection and
+ *   cooldown timing.
+ *
+ * Dependencies
+ * - JSON reader, payload limit, controller and logger.
+ */
 
 import type { IncomingMessage } from "node:http";
 import { MAX_BODY_SIZE_BYTES } from "../config.js";

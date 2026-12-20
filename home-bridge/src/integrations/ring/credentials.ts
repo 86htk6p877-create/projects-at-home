@@ -1,4 +1,18 @@
-/** Store Ring refresh tokens outside the repository using Linux filesystem permissions. */
+/**
+ * @file credentials.ts
+ * @brief Persist Ring refresh tokens across application restarts.
+ *
+ * Responsibilities
+ * - Load and replace tokens, enforce private permissions and remove abandoned
+ *   writes.
+ *
+ * Design considerations
+ * - Use local Linux storage. Retry detached reads and sync replacements. Keep
+ *   plaintext credentials out of logs and version control.
+ *
+ * Dependencies
+ * - Node.js filesystem, paths, home directory and UUID generation.
+ */
 
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";

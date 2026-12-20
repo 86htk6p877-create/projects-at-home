@@ -1,4 +1,17 @@
-/** Apply camera eligibility and one process-wide cooldown to simulated rings. */
+/**
+ * @file controller.ts
+ * @brief Decide when a person crossing should simulate a ring.
+ *
+ * Responsibilities
+ * - Log detections and apply camera eligibility and a shared cooldown.
+ *
+ * Design considerations
+ * - Only a simulated ring advances the monotonic deadline. Diagnostic GET
+ *   requests leave it unchanged.
+ *
+ * Dependencies
+ * - Node.js performance clock, chime configuration and logger.
+ */
 
 import { performance } from "node:perf_hooks";
 import { CHIME_CAMERA_IDS, CHIME_COOLDOWN_MS } from "../config.js";

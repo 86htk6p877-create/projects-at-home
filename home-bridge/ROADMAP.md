@@ -55,7 +55,10 @@ manual checks. A checked box covers only the work described on that line.
 ## 6. Ring integration
 
 - [ ] Check whether `ring-client-api` supports the second-generation Chime.
-- [ ] Store cloud credentials outside version control and keep them out of logs.
+- [x] Store refresh tokens outside version control and keep them out of logs.
+- [x] Complete live Ring login with two-factor authentication on the Pi.
+- [x] Verify saved-token authentication twice in separate processes.
+- [ ] Verify unattended renewal and recovery after a Pi reboot.
 - [ ] Verify physical chime activation independently of the webhook receiver.
 - [ ] Connect the Ring adapter to the controller through the `Chime` interface.
 - [ ] Verify a real crossing rings the chime once and preserves push notifications.

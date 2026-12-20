@@ -1,4 +1,17 @@
-/** Receiver limits and chime policy. Camera settings are read once at startup. */
+/**
+ * @file config.ts
+ * @brief Define receiver limits and chime policy.
+ *
+ * Responsibilities
+ * - Set the listener address, payload limit, cooldown and eligible cameras.
+ *
+ * Design considerations
+ * - Camera settings are read once. An unset list allows all cameras, while an
+ *   empty list allows none.
+ *
+ * Dependencies
+ * - The CHIME_CAMERA_IDS environment variable.
+ */
 
 export const HTTP_HOST = "0.0.0.0";
 export const HTTP_PORT = 8080;

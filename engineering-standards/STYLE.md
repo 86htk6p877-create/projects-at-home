@@ -15,14 +15,17 @@ Project-specific conventions take precedence.
 ## Module and function documentation
 
 - Start each source file with a brief header describing its responsibility
-  and any important boundary or side effect.
+  and any important boundary or side effect. For TypeScript, use a JSDoc
+  block with `@file` and the filename, `@brief` and a one-line summary, then
+  sections for responsibilities, design considerations and dependencies.
+  Describe dependencies by role. Leave authorship and revision history to Git.
 - Add a short documentation comment above each named function. In TypeScript,
   use `/** ... */` so editors can display it on hover. Describe the contract,
   including units, side effects and failure cases when relevant. Let the
   signature describe parameter types.
-- Add a folder README when several files share a protocol, lifecycle or
-  security boundary. Explain how they interact and link to the project
-  README for setup. Keep simple folders documented in the project tree.
+- Keep READMEs at the repository and project roots. Document protocols,
+  module interactions and operational procedures in the project README.
+  Use file headers and function comments within source directories.
 - Update comments and diagrams in the same change as the behaviour they describe.
 
 ## Library selection and code reuse
