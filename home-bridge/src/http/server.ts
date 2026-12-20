@@ -1,0 +1,38 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { StatusCodes } from "http-status-codes";
+import { log } from "../utils/logger.js";
+import { InvalidJsonError, PayloadTooLargeError } from "./request.js";
+
+type RequestHandler = (request: IncomingMessage) => Promise<boolean>;
+
+function send(response: ServerResponse, status: StatusCodes, body: string): void {
+    response.writeHead(status);
+    response.end(body);
+}
+
+export function createHttpServer(handleRequest: RequestHandler): Server {
+    return createServer(async (request, response) => {
+        log(`${request.socket.remoteAddress} - ${request.method} ${request.url}`);
+
+        try {
+            const handled = await handleRequest(request);
+            if (handled) {
+                send(response, StatusCodes.OK, "OK");
+            } else {
+                send(response, StatusCodes.NOT_FOUND, "Not Found");
+            }
+        } catch (error) {
+            if (error instanceof PayloadTooLargeError) {
+                send(response, StatusCodes.REQUEST_TOO_LONG, "Payload too large");
+            } else if (error instanceof InvalidJsonError) {
+                log("Invalid JSON");
+                send(response, StatusCodes.BAD_REQUEST, "Invalid JSON");
+            } else if (request.aborted) {
+                log("Request aborted");
+            } else {
+                log("Request handling failed");
+                send(response, StatusCodes.INTERNAL_SERVER_ERROR, "Internal Server Error");
+            }
+        }
+    });
+}

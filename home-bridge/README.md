@@ -11,12 +11,26 @@ setup, a camera triggers a UniFi Protect alarm on a UNVR Instant. Alarm
 Manager sends a GET request to the bridge and retains its existing push
 notification action. The bridge logs the detection and replies with `OK`.
 
-The [TypeScript receiver](src/index.ts) uses Node's built-in HTTP server.
-Real camera events have reached the GET endpoint. The POST handler parses
-JSON, but the actual UniFi POST format still needs verification.
+[Startup](src/index.ts) connects the [HTTP server](src/http/server.ts) to
+the [UniFi handler](src/integrations/unifi.ts). The handler forwards line
+crossings to the [controller](src/core/controller.ts) and uses the bounded
+[JSON reader](src/http/request.ts) for POST requests. Both routes have received real
+camera events. GET remains diagnostic because it carries no camera or object type.
 
-Future work includes validating events, filtering repeat detections and
-testing Ring cloud control. Support for fully local chime control is unknown.
+## Shared chime cooldown
+
+For POST events, the first eligible person crossing logs a simulated ring.
+All cameras share one 30-second window measured from that decision. Later
+crossings are logged without extending the window. At exactly 30 seconds
+another crossing can ring. Restarting the process clears the cooldown.
+
+Set `CHIME_COOLDOWN_MS` in [config.ts](src/config.ts) and rebuild to change
+the duration. By default all cameras qualify. To restrict them, set the
+`CHIME_CAMERA_IDS` environment variable before startup to a comma-separated
+list of private `sourceEvent.camera` values. An empty list disables ringing.
+Keep identifiers out of version control.
+
+Ring cloud activation and fully local control remain unverified.
 
 ## Build and run
 
@@ -24,8 +38,8 @@ The target is a Raspberry Pi 5 running 64-bit Raspberry Pi OS with Node.js
 24 and npm. You can try the receiver with curl without a camera or chime.
 
 **Use a trusted test network.** The server accepts unauthenticated HTTP on
-all IPv4 interfaces on port 8080. It logs source addresses, request URLs
-and complete parsed POST payloads. Keep it off the public internet and
+all IPv4 interfaces on port 8080. It logs source addresses and request URLs.
+Keep it off the public internet and
 use fictional data. Do not start a second instance on an occupied port.
 
 From the repository root in a fresh checkout, run these commands.
@@ -71,6 +85,7 @@ curl -i -H 'Content-Type: application/json' --data '{' http://localhost:8080/uni
 | POST with malformed JSON within the limit | 400 | `Invalid JSON` |
 | POST exceeding 65,536 bytes | 413 | `Payload too large` |
 | Unmatched method or URL | 404 | `Not Found` |
+| Unexpected handler failure | 500 | `Internal Server Error` |
 
 URLs must match exactly. A trailing slash or query string produces a 404.
 Stop your foreground test server with Ctrl+C.

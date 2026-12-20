@@ -15,7 +15,7 @@ Raspberry Pi OS on ARM64, Node.js 24 and strict TypeScript with ES modules.
   Run automated HTTP tests on a separate loopback port assigned by the OS.
 - `POST /unifi/events` accepts JSON up to 64 KiB. Verify the actual UniFi
   payload format before defining its schema. Use sanitized test fixtures.
-- The receiver currently logs URLs and POST bodies. Keep credentials out
+- The receiver logs URLs and omits POST bodies. Keep credentials out
   of requests during testing and address logging before adding authentication.
 
 ## Design decisions

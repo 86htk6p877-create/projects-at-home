@@ -19,25 +19,27 @@ manual checks. A checked box covers only the work described on that line.
 - [x] Exercise GET requests locally and remotely with curl.
 - [x] Receive real camera events through `GET /unifi/line-crossing`.
 - [x] Implement JSON parsing and a 64 KiB limit for `POST /unifi/events`.
-- [ ] Verify POST responses with synthetic requests.
-- [ ] Inspect a real UniFi POST privately and create a sanitized test fixture.
+- [x] Verify POST responses with synthetic requests.
+- [x] Inspect real UniFi POST events from two cameras privately.
+- [ ] Create a sanitized test fixture.
 
 ## 3. Engineering foundation
 
 - [x] Document the workflow, coding standards and current receiver behaviour.
-- [ ] Review files and Git identity, build the receiver and save a local checkpoint.
-- [ ] Replace the placeholder test script with Node's built-in test runner.
-- [ ] Test GET success and unmatched routes on an isolated loopback port.
-- [ ] Test valid and malformed JSON and bodies of 65,535, 65,536 and 65,537 bytes.
+- [x] Review files and Git identity, build the receiver and save a local checkpoint.
+- [ ] Review direct and transitive dependencies, including Ring's FFmpeg
+      tooling. Remove unused packages and evaluate lighter alternatives where
+      needed. Rebuild and verify affected hardware functions after changes.
 
 ## 4. Modular architecture and refactoring
 
-- [ ] Extract logging and configuration in separate changes.
-- [ ] Separate server creation from startup, then isolate request body handling.
-- [ ] Replace numeric HTTP status codes with constants from `http-status-codes`.
-- [ ] Move UniFi request handling into its own integration module.
-- [ ] Separate parsing, validation and application errors.
-- [ ] Rebuild and rerun regression tests after each change.
+- [x] Extract logging and configuration into separate modules.
+- [x] Separate server creation from startup, then isolate request body handling.
+- [x] Replace numeric HTTP status codes with constants from `http-status-codes`.
+- [x] Move UniFi request handling into its own integration module.
+- [x] Separate JSON syntax errors from unexpected handler failures.
+- [ ] Distinguish schema validation errors once the payload format is known.
+- [x] Build and manually check GET, POST, unknown URLs and body size boundaries.
 - [ ] Verify the refactored GET path with a camera and confirm push notifications.
 - [ ] Review files and Git history for private data before requesting publication approval.
 
@@ -47,7 +49,7 @@ manual checks. A checked box covers only the work described on that line.
 - [ ] Implement webhook authentication and test missing and invalid credentials.
 - [ ] Validate observed UniFi fields and translate them into typed internal events.
 - [ ] Filter for person crossings in the controller and test with a simulated chime.
-- [ ] Use a monotonic clock for cooldowns. Test two events one second apart
+- [x] Use a monotonic clock for cooldowns. Test two events one second apart
       and events immediately before, at and after cooldown expiry.
 
 ## 6. Ring integration
@@ -58,6 +60,12 @@ manual checks. A checked box covers only the work described on that line.
 - [ ] Connect the Ring adapter to the controller through the `Chime` interface.
 - [ ] Verify a real crossing rings the chime once and preserves push notifications.
 - [ ] Test recovery after cloud or network failures.
+
+### Automated regression tests after hardware verification
+
+- [ ] Replace the placeholder test script with Node's built-in test runner.
+- [ ] Test GET success and unmatched routes on an isolated loopback port.
+- [ ] Test valid and malformed JSON and bodies of 65,535, 65,536 and 65,537 bytes.
 
 ## 7. Monitoring and deployment
 
