@@ -8,6 +8,7 @@
     "build": "tsc",
     "start": "node dist/index.js",
     "ring:login": "node dist/cli/ring-auth.js login",
+    "ring:devices": "node dist/cli/ring-devices.js",
     "ring:verify": "node dist/cli/ring-auth.js verify"
   },
   "keywords": [],

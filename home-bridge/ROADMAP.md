@@ -54,7 +54,9 @@ manual checks. A checked box covers only the work described on that line.
 
 ## 6. Ring integration
 
-- [ ] Check whether `ring-client-api` supports the second-generation Chime.
+- [x] Discover the second-generation Chime and Alarm base station from the Pi.
+- [x] Read a live snapshot of Ring contact sensor states.
+- [ ] Identify the front door sensor by observing an open and close transition.
 - [x] Store refresh tokens outside version control and keep them out of logs.
 - [x] Complete live Ring login with two-factor authentication on the Pi.
 - [x] Verify saved-token authentication twice in separate processes.
