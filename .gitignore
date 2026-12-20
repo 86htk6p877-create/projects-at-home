@@ -1,0 +1,39 @@
+# Dependencies
+node_modules/
+
+# Generated output
+dist/
+build/
+coverage/
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+secrets/
+credentials/
+
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.pub
+id_rsa
+id_ed25519
+
+# Logs and captured data
+*.log
+logs/
+captures/
+
+# Local configuration
+*.local
+*.local.json
+
+# Editor and operating system files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.swp
