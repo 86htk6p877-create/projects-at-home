@@ -44,6 +44,8 @@ home-bridge/
 ## Runtime architecture
 
 The controller evaluates each person crossing in a POST request separately.
+All cameras are eligible by default. If `CHIME_CAMERA_IDS` is set, only
+cameras on that list can trigger the chime.
 The dashed arrow shows the planned connection to the physical chime.
 
 ```mermaid
@@ -53,7 +55,7 @@ flowchart TD
     Handler -->|GET /unifi/line-crossing| Diagnostic[Log crossing only]
     Handler -->|POST /unifi/events| Parse[Parse JSON and inspect triggers]
     Parse -->|Each person crossing| Log[Log person crossing]
-    Log --> Camera{Camera enabled?}
+    Log --> Camera{Camera eligible for chime?}
     Camera -->|No| Excluded[Log camera exclusion]
     Camera -->|Yes| Cooldown{Shared cooldown active?}
     Cooldown -->|Yes| Suppress[Log cooldown suppression]
