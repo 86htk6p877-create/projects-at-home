@@ -6,6 +6,8 @@
         "outDir": "dist",
         "types": ["node"],
         "strict": true,
+        // Ring imports werift video declarations with unresolved internal types.
+        "skipLibCheck": true,
         "noEmitOnError": true,
         "sourceMap": true
     },

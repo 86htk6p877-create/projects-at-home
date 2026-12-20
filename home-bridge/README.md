@@ -23,6 +23,7 @@ camera events. GET remains diagnostic because it carries no camera or object typ
 home-bridge/
 ├── src/
 │   ├── cli/
+│   │   ├── ring-devices.ts   # Print a one-time device snapshot
 │   │   └── ring-auth.ts      # Interactive login and saved-token check
 │   ├── index.ts              # Connect the modules and start the server
 │   ├── config.ts             # Network, camera and cooldown settings
@@ -33,7 +34,8 @@ home-bridge/
 │   │   └── request.ts        # Limit request size and parse JSON
 │   ├── integrations/
 │   │   ├── ring/
-│   │   │   └── credentials.ts # Private refresh token storage
+│   │   │   ├── credentials.ts # Private refresh token storage
+│   │   │   └── discovery.ts   # Read chimes, base stations and contacts
 │   │   └── unifi.ts          # Match webhook routes and identify crossings
 │   └── utils/
 │       └── logger.ts         # Add local timestamps to log messages
@@ -151,6 +153,20 @@ If the Pi stops after Ring rotates the token but before the replacement reaches
 disk, the saved token may be invalid. Try verification first. If Ring rejects
 the saved token, repeat the interactive login. Keep credentials and real
 webhook payloads out of logs, fixtures and reviews.
+
+## Ring device discovery
+
+After verification, run `npm run ring:devices` from this directory. Run only
+one Ring command at a time because each command can rotate the stored token.
+
+The [discovery adapter](src/integrations/ring/discovery.ts) queries Ring for
+chime models, Alarm base station counts and reported contact states. It sends
+no chime or alarm commands. Output omits device names and identifiers. Keep
+the snapshot private because contact states can reveal household activity.
+
+Contact numbers apply only to the current run. A missing reading appears as
+`unknown`. If a hub fails to respond, the command flags an incomplete
+inventory and exits with a nonzero status. The discovery deadline is 30 seconds.
 
 ## Test the receiver
 
