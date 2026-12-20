@@ -1,3 +1,5 @@
+/** Receiver limits and chime policy. Camera settings are read once at startup. */
+
 export const HTTP_HOST = "0.0.0.0";
 export const HTTP_PORT = 8080;
 export const MAX_BODY_SIZE_BYTES = 64 * 1024;

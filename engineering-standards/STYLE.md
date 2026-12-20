@@ -12,6 +12,19 @@ Project-specific conventions take precedence.
 - Phrase booleans as predicates, such as `isReady` or `hasExpired`.
 - Explain constraints and design decisions in comments.
 
+## Module and function documentation
+
+- Start each source file with a brief header describing its responsibility
+  and any important boundary or side effect.
+- Add a short documentation comment above each named function. In TypeScript,
+  use `/** ... */` so editors can display it on hover. Describe the contract,
+  including units, side effects and failure cases when relevant. Let the
+  signature describe parameter types.
+- Add a folder README when several files share a protocol, lifecycle or
+  security boundary. Explain how they interact and link to the project
+  README for setup. Keep simple folders documented in the project tree.
+- Update comments and diagrams in the same change as the behaviour they describe.
+
 ## Library selection and code reuse
 
 - Prefer existing, proven implementations wherever practical.

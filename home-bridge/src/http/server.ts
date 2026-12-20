@@ -1,3 +1,5 @@
+/** Translate webhook handler results and failures into HTTP responses. */
+
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { StatusCodes } from "http-status-codes";
 import { log } from "../utils/logger.js";
@@ -5,11 +7,13 @@ import { InvalidJsonError, PayloadTooLargeError } from "./request.js";
 
 type RequestHandler = (request: IncomingMessage) => Promise<boolean>;
 
+/** Write the status and finish the response with a plain text body. */
 function send(response: ServerResponse, status: StatusCodes, body: string): void {
     response.writeHead(status);
     response.end(body);
 }
 
+/** Return an unbound server. A handler result of false maps to HTTP 404. */
 export function createHttpServer(handleRequest: RequestHandler): Server {
     return createServer(async (request, response) => {
         log(`${request.socket.remoteAddress} - ${request.method} ${request.url}`);

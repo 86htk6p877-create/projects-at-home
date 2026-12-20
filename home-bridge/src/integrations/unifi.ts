@@ -1,13 +1,17 @@
+/** Translate UniFi Protect webhooks into calls to the application controller. */
+
 import type { IncomingMessage } from "node:http";
 import { MAX_BODY_SIZE_BYTES } from "../config.js";
 import { handleLineCrossing, handlePersonCrossing } from "../core/controller.js";
 import { readJson } from "../http/request.js";
 import { log } from "../utils/logger.js";
 
+/** Narrow a JSON value to an object whose fields still need validation. */
 function isRecord(value: unknown): value is Record<string, unknown> {
     return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** Forward each valid person crossing independently, skipping unrelated or incomplete triggers. */
 function handleAlarm(payload: unknown): void {
     if (!isRecord(payload) || !isRecord(payload.alarm)) return;
     const { triggers } = payload.alarm;
@@ -26,6 +30,7 @@ function handleAlarm(payload: unknown): void {
     }
 }
 
+/** Return true for a matched route, even if no trigger qualifies. Propagate body errors. */
 export async function handleUnifiRequest(request: IncomingMessage): Promise<boolean> {
     if (request.method === "GET" && request.url === "/unifi/line-crossing") {
         handleLineCrossing();
