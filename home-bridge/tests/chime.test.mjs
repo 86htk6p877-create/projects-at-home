@@ -1,5 +1,7 @@
 // Exercise the real RingChime request builder with a recording transport.
 // No account credentials, network calls or physical playback are involved.
+import { spawnSync } from "node:child_process";
+import { temporaryHome } from "./temp-home.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { playChime } from "../dist/integrations/ring/chime.js";
@@ -17,15 +19,27 @@ function fakeApi(chimes) {
     };
 }
 
-test("A single Chime v2 receives one ding request", async () => {
+test("A single Chime v2 receives one motion request", async () => {
     const api = fakeApi([target]);
     assert.equal(await playChime(api, pending), true);
     assert.equal(api.requests.length, 1);
     const [request] = api.requests;
     assert.equal(request.method, "POST");
     assert.match(request.url, /\/chimes\/42\/play_sound$/);
-    assert.deepEqual(request.json, { kind: "ding" });
+    assert.deepEqual(request.json, { kind: "motion" });
 });
+
+for (const args of [[], ["ding"], ["motion", "extra"]]) {
+    test("Reject invalid playback arguments before login: " + JSON.stringify(args), async t => {
+        const home = await temporaryHome(t);
+        const result = spawnSync(process.execPath, ["dist/cli/ring-chime.js", ...args], {
+            env: { HOME: home }, encoding: "utf8", timeout: 10_000
+        });
+        assert.ifError(result.error);
+        assert.equal(result.status, 1);
+        assert.equal(result.stderr.trim(), "Usage: npm run ring:chime -- motion");
+    });
+}
 
 for (const [reason, devices] of [
     ["missing", []],

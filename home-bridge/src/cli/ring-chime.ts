@@ -15,6 +15,12 @@
 import { playChime } from "../integrations/ring/chime.js";
 import { withRingSession } from "./ring-session.js";
 
+const args = process.argv.slice(2);
+if (args.length !== 1 || args[0] !== "motion") {
+    console.error("Usage: npm run ring:chime -- motion");
+    process.exit(1);
+}
+
 try {
     if (await withRingSession(playChime)) {
         console.log("Ring accepted the chime request. Confirm the sound at the device.");

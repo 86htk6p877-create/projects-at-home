@@ -175,12 +175,13 @@ inventory and exits with a nonzero status. The discovery deadline is 30 seconds.
 ## Physical chime check
 
 **This command can sound the physical chime.** After building and verifying
-credentials, run `npm run ring:chime` only when someone is ready to listen.
+credentials, run `npm run ring:chime -- motion` when someone is ready to listen.
 Run one Ring command at a time. The diagnostic bypasses the webhook receiver
 and its cooldown. It requires exactly one chime on the account, a Chime v2.
 
-The [adapter](src/integrations/ring/chime.ts) requests the configured doorbell
-sound without changing settings. Confirm playback by ear. A successful API
+The [adapter](src/integrations/ring/chime.ts) plays the configured motion
+sound without changing device settings. The command requires exactly one
+argument, `motion`. Confirm playback by ear. A successful API
 response alone cannot verify the sound. The Ring client may retry network
 requests. After a timeout, check for delayed playback before trying again.
 
