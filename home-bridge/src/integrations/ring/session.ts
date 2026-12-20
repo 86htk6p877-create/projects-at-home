@@ -1,13 +1,13 @@
 /**
- * @file ring-session.ts
- * @brief Manage one authenticated Ring diagnostic command.
+ * @file session.ts
+ * @brief Manage one authenticated Ring operation.
  *
  * Responsibilities
  * - Load credentials, serialize token updates and disconnect after use.
  *
  * Design considerations
  * - Suppress vendor logs and flush pending saves even if a command fails.
- * - Each operation must race its network calls against the supplied deadline.
+ * - The deadline bounds initial requests. Subscriptions run until shutdown.
  *
  * Dependencies
  * - Ring client, token store and Node.js timers.
@@ -15,7 +15,7 @@
 
 import { RingApi } from "ring-client-api";
 import { useLogger } from "ring-client-api/util";
-import { loadRefreshToken, saveRefreshToken } from "../integrations/ring/credentials.js";
+import { loadRefreshToken, saveRefreshToken } from "./credentials.js";
 
 const COMMAND_TIMEOUT_MS = 30_000;
 useLogger({ logInfo() {}, logError() {} });

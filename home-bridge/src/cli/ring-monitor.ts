@@ -14,7 +14,7 @@
 
 import { withContacts } from "../integrations/ring/discovery.js";
 import { watchContacts, type ContactReading } from "../integrations/ring/monitor.js";
-import { withRingSession } from "./ring-session.js";
+import { withRingSession } from "../integrations/ring/session.js";
 
 /** Label readings without exposing the sensor name or account identifiers. */
 function report({ number, state, initial }: ContactReading): void {

@@ -57,7 +57,9 @@ manual checks. A checked box covers only the work described on that line.
 - [x] Discover the second-generation Chime and Alarm base station from the Pi.
 - [x] Read a live snapshot of Ring contact sensor states.
 - [x] Subscribe to contact updates and distinguish initial readings from transitions.
-- [ ] Identify the front door sensor by observing an open and close transition.
+- [x] Identify the front door contact and save its persistent ID privately.
+- [x] Simulate door-open suppression and test the independent 30-second deadlines.
+- [ ] Verify door-event timing and suppression during a real exit.
 - [x] Store refresh tokens outside version control and keep them out of logs.
 - [x] Complete live Ring login with two-factor authentication on the Pi.
 - [x] Verify saved-token authentication twice in separate processes.
