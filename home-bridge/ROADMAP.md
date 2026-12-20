@@ -61,6 +61,7 @@ manual checks. A checked box covers only the work described on that line.
 - [x] Complete live Ring login with two-factor authentication on the Pi.
 - [x] Verify saved-token authentication twice in separate processes.
 - [ ] Verify unattended renewal and recovery after a Pi reboot.
+- [x] Exercise the standalone chime command adapter with a simulated transport.
 - [ ] Verify physical chime activation independently of the webhook receiver.
 - [ ] Connect the Ring adapter to the controller through the `Chime` interface.
 - [ ] Verify a real crossing rings the chime once and preserves push notifications.

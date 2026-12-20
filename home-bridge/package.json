@@ -10,7 +10,8 @@
     "ring:login": "node dist/cli/ring-auth.js login",
     "ring:devices": "node dist/cli/ring-devices.js",
     "ring:verify": "node dist/cli/ring-auth.js verify",
-    "test:login": "npm run build && python3 tests/ring-login.py"
+    "test:login": "npm run build && python3 tests/ring-login.py",
+    "ring:chime": "node dist/cli/ring-chime.js"
   },
   "keywords": [],
   "author": "",

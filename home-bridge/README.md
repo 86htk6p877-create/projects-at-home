@@ -2,7 +2,7 @@
 
 Home Bridge receives UniFi Protect camera events on a Raspberry Pi.
 The first goal is to sound a second-generation Ring Chime when a person
-crosses a virtual line. **The bridge currently logs events only.**
+crosses a virtual line. **The webhook receiver currently simulates ringing.**
 
 ## How it works
 
@@ -23,6 +23,8 @@ camera events. GET remains diagnostic because it carries no camera or object typ
 home-bridge/
 ├── src/
 │   ├── cli/
+│   │   ├── ring-chime.ts     # Request audible playback
+│   │   ├── ring-session.ts   # Manage a one-shot Ring session
 │   │   ├── ring-devices.ts   # Print a one-time device snapshot
 │   │   └── ring-auth.ts      # Interactive login and saved-token check
 │   ├── index.ts              # Connect the modules and start the server
@@ -34,6 +36,7 @@ home-bridge/
 │   │   └── request.ts        # Limit request size and parse JSON
 │   ├── integrations/
 │   │   ├── ring/
+│   │   │   ├── chime.ts      # Select the target and request playback
 │   │   │   ├── credentials.ts # Private refresh token storage
 │   │   │   └── discovery.ts   # Read chimes, base stations and contacts
 │   │   └── unifi.ts          # Match webhook routes and identify crossings
@@ -169,6 +172,19 @@ Contact numbers apply only to the current run. A missing reading appears as
 `unknown`. If a hub fails to respond, the command flags an incomplete
 inventory and exits with a nonzero status. The discovery deadline is 30 seconds.
 
+## Physical chime check
+
+**This command can sound the physical chime.** After building and verifying
+credentials, run `npm run ring:chime` when someone is ready to listen.
+Run one Ring command at a time. The diagnostic bypasses the webhook receiver
+and its cooldown. It requires exactly one chime on the account, a Chime v2.
+
+The [adapter](src/integrations/ring/chime.ts) plays the configured motion
+sound without changing device settings. The command accepts no
+arguments. Confirm playback by ear. A successful API
+response alone cannot verify the sound. The Ring client may retry network
+requests. After a timeout, check for delayed playback before trying again.
+
 ## Test the receiver
 
 Open another terminal on the same machine. The name `localhost` refers to
@@ -223,6 +239,7 @@ and check what a user would see. On Raspberry Pi OS the package is
 | Test | Behaviour checked |
 | --- | --- |
 | [Credential storage](tests/credentials.test.mjs) | Private permissions, recovery before and after replacement, overlapping reads, failed writes and link rejection |
+| [Chime playback](tests/chime.test.mjs) | Simulated target selection, request contents, timeout and failure handling |
 | [Device discovery](tests/discovery.test.mjs) | Simulated device states, missing hub, offline hub, timeout, API failure, token updates and output redaction |
 | [HTTP receiver](tests/http.test.mjs) | GET routing, unmatched URLs, valid and malformed POST bodies and both sides of the 64 KiB limit |
 | [Interactive login](tests/ring-login.py) | Hidden input, two-factor prompts, token rotation across processes and preservation after rejection |
