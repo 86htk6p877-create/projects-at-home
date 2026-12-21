@@ -11,6 +11,7 @@ services:
     environment:
       TZ: "${BRIDGE_TZ:-UTC}"
       LIVE_CHIME: "${LIVE_CHIME:-0}"
+      BRIDGE_METRICS: "${BRIDGE_METRICS:-0}"
       TRACE_FRONT_DOOR: "${TRACE_FRONT_DOOR:-0}"
       CHIME_CAMERA_IDS:
     ports:

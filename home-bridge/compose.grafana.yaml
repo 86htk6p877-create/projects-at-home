@@ -1,0 +1,70 @@
+# Only Prometheus joins the receiver network. No secrets from Ring or Docker socket.
+name: home-bridge-monitoring
+services:
+  grafana:
+    image: grafana/grafana:13.4.0@sha256:0dcf4655bb133fe9f477dadc16c89b28d3da234b4598221ea693c391ac0d68b2
+    user: "${GRAFANA_UID:?Set the data owner UID}:${GRAFANA_GID:?Set the data owner GID}"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/admin_password
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 1s
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    secrets:
+      - admin_password
+    volumes:
+      - ./monitoring/provider.yaml:/etc/grafana/provisioning/dashboards/home-bridge.yaml:ro
+      - ./monitoring/dashboards:/etc/home-bridge/dashboards:ro
+      - type: bind
+        source: ./monitoring/grafana-prometheus.yaml
+        target: /etc/grafana/provisioning/datasources/prometheus.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${GRAFANA_PRIVATE_DIR:?Set a private path outside Git}/data
+        target: /var/lib/grafana
+        bind:
+          create_host_path: false
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
+  prometheus:
+    networks: [default, receiver]
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    # Use the image's non-root account and keep the API off host ports.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - type: bind
+        source: ./monitoring/prometheus.yml
+        target: /etc/prometheus/prometheus.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
+volumes:
+  prometheus-data:
+secrets:
+  admin_password:
+    file: ${GRAFANA_PRIVATE_DIR:?Set a private path outside Git}/admin-password
+networks:
+  receiver:
+    external: true
+    name: home-bridge_default

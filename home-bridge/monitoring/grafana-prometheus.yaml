@@ -1,0 +1,12 @@
+# Grafana resolves the service name on the monitoring network.
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: home-bridge-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: false
+    editable: false
+    jsonData:
+      timeInterval: 5s
