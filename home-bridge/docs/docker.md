@@ -109,7 +109,7 @@ configuration.
 | Webhooks | Publish the bridge on the Pi's trusted network interface at the existing TCP port 8080. Keep the UniFi routes unchanged. |
 | Ring session | Only the bridge connects to Ring and rotates the token. Keep live playback opt-in. |
 | Private state | Mount only the dedicated Home Bridge configuration directory from the Pi into the bridge user's home. |
-| Dashboard | Add a separate service in Phase 4. Give it read-only status data over an internal Compose network. Keep Ring files and control operations out of the dashboard. |
+| Dashboard | Planned [Grafana monitoring](monitoring.md) uses internal data sources. Keep Ring files and control operations private. |
 
 Use an ARM64 Node.js 24 build stage with `npm ci` and `npm run build`.
 Run `node dist/index.js` directly under an unprivileged user in the runtime
