@@ -52,6 +52,10 @@ walk query. The generated line illustrates how a measurement changes over
 time. Change the time range and refresh the query. The values are synthetic
 and tell you nothing about actual CPU usage or door events.
 
+Once familiar with generated data, [start Prometheus](prometheus.md)
+to compare it with stored measurements. The Grafana-only startup command
+provisions the connection, which requires a running collector to return data.
+
 ## Inspect or stop only Grafana
 
 Run these commands from `home-bridge/` in Bash. The array keeps all commands

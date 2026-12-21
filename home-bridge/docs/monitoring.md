@@ -4,7 +4,8 @@
 
 The bridge writes [rotating Docker logs](docker.md#view-receiver-logs).
 Use the [Grafana setup](grafana.md) for a separate local instance with
-synthetic data. The live panels and collectors below are planned. Monitoring
+synthetic data. [Prometheus](prometheus.md) now collects its own metrics.
+The bridge panels, Pi-wide metrics and log collectors below are planned. Monitoring
 has no role in deciding whether a chime should sound.
 
 ## What should I see on my phone?

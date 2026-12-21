@@ -21,6 +21,12 @@ services:
       - admin_password
     volumes:
       - type: bind
+        source: ./monitoring/grafana-prometheus.yaml
+        target: /etc/grafana/provisioning/datasources/prometheus.yaml
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: ${GRAFANA_PRIVATE_DIR:?Set a private path outside Git}/data
         target: /var/lib/grafana
         bind:
@@ -31,6 +37,28 @@ services:
       options:
         max-size: "5m"
         max-file: "3"
+  prometheus:
+    image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
+    # Use the image's non-root account and keep the API off host ports.
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - type: bind
+        source: ./monitoring/prometheus.yml
+        target: /etc/prometheus/prometheus.yml
+        read_only: true
+        bind:
+          create_host_path: false
+      - prometheus-data:/prometheus
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"
+volumes:
+  prometheus-data:
 secrets:
   admin_password:
     file: ${GRAFANA_PRIVATE_DIR:?Set a private path outside Git}/admin-password
