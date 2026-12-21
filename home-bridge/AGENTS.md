@@ -6,6 +6,19 @@ The first goal is to sound a second-generation Ring Chime when UniFi Protect
 reports a person crossing a virtual line. Target Raspberry Pi 5 running
 Raspberry Pi OS on ARM64, Node.js 24 and strict TypeScript with ES modules.
 
+## Find task context
+
+Read the [documentation index](README.md#documentation) and [roadmap](ROADMAP.md)
+first. Before proposing or editing a change, read each applicable guide.
+
+- For controller logic and timing, read [architecture](docs/architecture.md).
+- For webhooks, read [UniFi](docs/unifi.md). For authentication, playback or
+  contact updates, read [Ring](docs/ring.md).
+- For deployment, read [installation](docs/installation.md) and the
+  [Docker plan](docs/docker.md). Include the Ring guide for token persistence.
+- For code changes and diagnostics, read [testing](docs/testing.md).
+  Check the roadmap for hardware tests that remain deferred.
+
 ## Preserve the working integration
 
 - Real camera events from a UNVR Instant have reached the bridge on port
@@ -38,5 +51,5 @@ Raspberry Pi OS on ARM64, Node.js 24 and strict TypeScript with ES modules.
 - Also run `npm run test:login` when changing credentials, authentication
   or the login prompts. Report a skipped check if Python or pexpect is missing.
 - Keep offline tests separate from live Ring commands and the running bridge.
-  See [automated checks](README.md#automated-checks) for the coverage and
+  See [automated checks](docs/testing.md#automated-checks) for the coverage and
   [shared testing guidelines](../engineering-standards/STYLE.md#tests) for conventions.

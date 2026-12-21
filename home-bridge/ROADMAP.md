@@ -70,7 +70,7 @@ for setup and manual checks. A checked box covers only the work described on tha
 
 ### Deferred hardware checks
 
-Use the [door monitor checklist](README.md#checking-the-door-monitor) with
+Use the [door monitor checklist](docs/testing.md#checking-the-door-monitor) with
 tracing enabled. Keep real timestamps and device details in private test notes.
 
 - [ ] Hold the door open for at least 65 seconds. Check for two refresh
@@ -97,7 +97,7 @@ tracing enabled. Keep real timestamps and device details in private test notes.
 
 ### Phase 3 — Unattended deployment
 
-- [x] Choose Docker Compose and document the [deployment design](README.md#docker-compose-deployment-plan).
+- [x] Choose Docker Compose and document the [deployment design](docs/docker.md).
 - [ ] Install Docker Engine and the Compose plugin on the Pi. Verify both
       while the existing receiver continues running in tmux.
 - [ ] Build a Node.js 24 ARM64 image with a minimal build context and an

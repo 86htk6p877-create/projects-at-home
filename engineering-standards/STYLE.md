@@ -23,9 +23,14 @@ Project-specific conventions take precedence.
   use `/** ... */` so editors can display it on hover. Describe the contract,
   including units, side effects and failure cases when relevant. Let the
   signature describe parameter types.
-- Keep READMEs at the repository and project roots. Document protocols,
-  module interactions and operational procedures in the project README.
-  Use file headers and function comments within source directories.
+- Keep READMEs at the repository and project roots. Use file headers and
+  function comments within source directories.
+- Keep the project README focused on purpose, quick start and navigation.
+  When a subject needs a guide, put it under `docs/` and link it from the
+  README. Create guides as the material develops.
+- Maintain one authoritative location for each technical detail. Use
+  relative links between guides and check incoming links after moving content.
+  Keep project AGENTS.md aligned with the documentation index.
 - Update comments and diagrams in the same change as the behaviour they describe.
 
 ## Diagrams
@@ -114,7 +119,8 @@ and hardware requirements in the project documentation.
 - Give each test file a short header describing its scope and any unusual
   setup, simulated behaviour or side effects. Explain why a fault is
   injected and which guarantee the test protects.
-- In the project README, document prerequisites, working directory, commands,
+- In the README or its linked testing guide, document prerequisites,
+  working directory, commands,
   expected results and how to isolate a failure. Link to the test files.
   Explain what still needs hardware verification.
 - In the pull request, report commands run, outcomes and skipped checks.
