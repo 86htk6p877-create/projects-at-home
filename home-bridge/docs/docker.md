@@ -1,12 +1,44 @@
-# Docker Compose deployment plan
+# Docker image and Compose deployment plan
 
 [Home Bridge documentation](../README.md#documentation)
 
-**Design only.** The Pi currently runs the receiver in tmux. The existing
-[build and run instructions](installation.md#build-and-run) still apply. Track implementation
-in the [deployment roadmap](../ROADMAP.md#phase-3--unattended-deployment).
+The [Dockerfile](../Dockerfile) builds a local image. The live receiver
+still runs in tmux. Compose deployment remains on the
+[roadmap](../ROADMAP.md#phase-3--unattended-deployment).
 
-## Service boundaries
+## Build and test the image
+
+From `home-bridge/` on the ARM64 Pi with Docker Engine and Buildx installed,
+run the following commands. Review the script before running it with sudo.
+
+```sh
+sudo docker build -t home-bridge:dev .
+sudo bash tests/docker-smoke.sh
+```
+
+The build uses the current directory as input. The [.dockerignore](../.dockerignore)
+allowlist passes the locked package manifests, TypeScript configuration and
+source files. The first build needs network access for the base image and npm
+packages. The tag `home-bridge:dev` names the local result.
+
+The build stage installs locked dependencies, compiles TypeScript and removes
+development packages. Dependency install scripts are disabled, including the
+FFmpeg download. Revisit that decision before adding video features. To update
+Node.js, review a new official Node 24 Debian image digest, replace the pinned
+digest in the Dockerfile and rebuild. Repeat the [offline tests](testing.md)
+and the container check before deploying an update.
+
+The [smoke test](../tests/docker-smoke.sh) runs the receiver as a non-root
+user with a read-only filesystem, no mounts and only container loopback.
+It checks the diagnostic GET and sends two synthetic triggers in one POST.
+Expect one simulated ring, one cooldown suppression and a clean shutdown.
+The script removes its temporary container. It never publishes port 8080.
+If it fails, check the image tag and Docker access first. This test does
+not verify Ring connectivity, token rotation or physical playback.
+
+## Planned Compose deployment
+
+### Service boundaries
 
 Start with one Compose service, `bridge`. A Docker image packages the compiled
 application and its runtime. A container runs that image. Compose records the
@@ -25,7 +57,7 @@ Run `node dist/index.js` directly under an unprivileged user in the runtime
 image so Node can handle the existing shutdown signals. Keep TypeScript,
 test fixtures and host `node_modules` out of the runtime image.
 
-## Token persistence
+### Token persistence
 
 A [bind mount](https://docs.docker.com/engine/storage/bind-mounts/) makes a
 host directory visible inside a container. Map the Pi's private
@@ -39,7 +71,7 @@ file and renames it over the old token. This requires a writable directory.
 Mounting just the token file would obstruct replacement. Stop the receiver
 before using any standalone Ring command against the same directory.
 
-## Startup, recovery and rollback
+### Startup, recovery and rollback
 
 1. Build a versioned image. Test in simulation with a separate loopback port
    and an empty temporary home. Leave the real configuration unmounted.

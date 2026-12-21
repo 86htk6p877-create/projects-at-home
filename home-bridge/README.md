@@ -63,7 +63,7 @@ network. Simulation can contact Ring when private device settings are present.
 | Configure alarm webhooks and check person detection fields | [UniFi Protect](docs/unifi.md) |
 | Authenticate, discover devices or configure the door contact | [Ring](docs/ring.md) |
 | Run offline checks or diagnose hardware behaviour | [Testing](docs/testing.md) |
-| Review the planned container migration and rollback | [Docker Compose](docs/docker.md) |
+| Build and test the image or review the migration plan | [Docker](docs/docker.md) |
 | Check outstanding work and deferred hardware tests | [Roadmap](ROADMAP.md) |
 
 ## Project structure
@@ -96,6 +96,8 @@ home-bridge/
 │   └── utils/
 │       └── logger.ts         # Add local timestamps to log messages
 ├── tests/                   # Offline checks and simulated Ring responses
+├── Dockerfile               # Build and runtime image stages
+├── .dockerignore            # Limit build inputs
 ├── AGENTS.md                 # Project engineering instructions
 ├── README.md                 # Overview and documentation index
 ├── ROADMAP.md                # Development and verification plan
@@ -107,5 +109,6 @@ home-bridge/
 ## Project status
 
 The bridge supports simulated and live cloud playback. The receiver currently
-runs in tmux. Docker deployment and the monitoring dashboard are planned.
+runs in tmux. The Docker image supports isolated testing. Compose migration
+and the monitoring dashboard are planned.
 Fully local chime control remains unverified.

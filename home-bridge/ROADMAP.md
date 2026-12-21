@@ -46,7 +46,15 @@ for setup and manual checks. A checked box covers only the work described on tha
 ## 5. Event processing and security
 
 - [ ] Remove sensitive request details from logs before adding authentication.
-- [ ] Implement webhook authentication and test missing and invalid credentials.
+- [ ] Verify how UniFi Protect Alarm Manager sends credentials when its
+      authentication option is enabled for `POST /unifi/events`. Confirm the
+      authentication scheme and transport requirements with disposable data.
+- [ ] Authenticate UniFi POST requests before processing triggers. Store
+      credentials outside Git and the Docker image. Keep them out of URLs and
+      logs. Preserve the diagnostic GET route and existing push notifications.
+- [ ] Test valid, missing and invalid POST credentials with synthetic events.
+      Verify rejected requests cannot ring the chime or start a cooldown.
+      Confirm delivery from a real alarm during a hardware test window.
 - [ ] Validate observed UniFi fields and translate them into typed internal events.
 - [ ] Filter for person crossings in the controller and test with a simulated chime.
 - [x] Use a monotonic clock for cooldowns. Test two events one second apart
@@ -98,19 +106,28 @@ tracing enabled. Keep real timestamps and device details in private test notes.
 ### Phase 3 — Unattended deployment
 
 - [x] Choose Docker Compose and document the [deployment design](docs/docker.md).
-- [ ] Install Docker Engine and the Compose plugin on the Pi. Verify both
+- [x] Install Docker Engine and the Compose plugin on the Pi. Verify both
       while the existing receiver continues running in tmux.
-- [ ] Build a Node.js 24 ARM64 image with a minimal build context and an
+- [x] Build a Node.js 24 ARM64 image with a minimal build context and an
       unprivileged runtime. Review installed dependencies and image contents.
 - [ ] Define the bridge in Compose. Validate its configuration and test with
       an isolated loopback port, synthetic events and no live credentials.
 - [ ] Exercise token replacement and container recreation with disposable
       files. Check permissions and graceful shutdown.
+- [ ] Before migration, record the native receiver's CPU and resident RAM
+      plus Pi-wide CPU, available memory and swap for a baseline.
 - [ ] Prepare the tmux handover and rollback. Verify the port and Ring token
       directory have a single active owner at each step.
 - [ ] Move the live receiver from tmux to Compose with its persistent private
       directory. Confirm the webhook listener, initial sensor state and
       playback mode before starting monitoring work.
+- [ ] After migration, compare the container and the whole Pi against the
+      baseline over comparable idle and active periods. Include camera events
+      and door polling. Record typical and peak CPU and RAM, sample interval,
+      observation duration and whether CPU percentages refer to one core or all cores.
+- [ ] Measure network traffic, disk reads and writes, image size and log
+      growth separately. Check for memory growth over an extended run and
+      summarize the capacity left for future projects. Keep raw logs private.
 - [ ] Configure a DHCP reservation and verify the webhook address after reboot.
 - [ ] During a hardware test window, verify startup without login, recovery
       after a crash, clean shutdown and Ring token renewal after reboot.
