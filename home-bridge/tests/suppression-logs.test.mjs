@@ -5,7 +5,7 @@ import { test } from "node:test";
 test("Reopening replaces only the door expiry and both endings log without crossings", async t => {
     process.env.LIVE_CHIME = "0";
     process.env.CHIME_CAMERA_IDS = "street";
-    const { handleFrontDoorOpened, handlePersonCrossing } = await import("../dist/core/controller.js");
+    const { handleFrontDoorState, handlePersonCrossing } = await import("../dist/core/controller.js");
     t.mock.timers.enable({ apis: ["setTimeout"] });
     const messages = [];
     t.mock.method(console, "log", line => messages.push(line.split(" - ").at(-1)));
@@ -13,15 +13,17 @@ test("Reopening replaces only the door expiry and both endings log without cross
     handlePersonCrossing("street");
     handlePersonCrossing("street");
     t.mock.timers.tick(5000);
-    handleFrontDoorOpened();
+    handleFrontDoorState("open");
+    handleFrontDoorState("closed");
     handlePersonCrossing("street");
     t.mock.timers.tick(10000);
-    handleFrontDoorOpened();
+    handleFrontDoorState("open");
+    handleFrontDoorState("closed");
 
     assert.ok(messages.includes("Suppression started: cooldown active (30s)"));
     assert.ok(messages.includes("Chime suppressed: cooldown active"));
-    assert.ok(messages.includes("Suppression started: door recently opened (30s)"));
-    assert.ok(messages.includes("Chime suppressed: door recently opened"));
+    assert.ok(messages.includes("Suppression started: door recently closed (30s)"));
+    assert.ok(messages.includes("Chime suppressed: door recently closed"));
 
     const endings = () => messages.filter(line => line.startsWith("Suppression ended"));
     t.mock.timers.tick(14999);
@@ -33,6 +35,6 @@ test("Reopening replaces only the door expiry and both endings log without cross
     t.mock.timers.tick(1);
     assert.deepEqual(endings(), [
         "Suppression ended: cooldown active",
-        "Suppression ended: door recently opened"
+        "Suppression ended: door recently closed"
     ]);
 });

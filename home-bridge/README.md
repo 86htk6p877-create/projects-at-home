@@ -38,7 +38,7 @@ home-bridge/
 │   │   ├── ring/
 │   │   │   ├── chime.ts      # Select the target and request playback
 │   │   │   ├── credentials.ts # Private refresh token storage
-│   │   │   ├── front-door.ts # Detect openings of the mapped contact
+│   │   │   ├── front-door.ts # Track and refresh the mapped contact
 │   │   │   ├── session.ts    # Manage authenticated Ring sessions
 │   │   │   ├── monitor.ts     # Filter repeated contact readings
 │   │   │   └── discovery.ts   # Read chimes, base stations and contacts
@@ -73,9 +73,11 @@ flowchart TD
     Log --> Camera{Camera eligible for chime?}
     Camera -->|No| Excluded[Log camera exclusion]
     Camera -->|Yes| ExitWindow{Door suppression active?}
-    Contact[Front door opens] --> Reset[Restart 30-second exit window]
+    Contact[Front door opens] --> Hold[Hold suppression while open]
+    Hold -->|Door closes| Reset[Start 30-second exit window]
+    Hold -.-> ExitWindow
     Reset -.->|Updates deadline| ExitWindow
-    ExitWindow -->|Yes| Skip[Log recent door opening]
+    ExitWindow -->|Yes| Skip[Log open or recently closed]
     ExitWindow -->|No| Cooldown{Shared cooldown active?}
     Cooldown -->|Yes| Suppress[Log cooldown suppression]
     Cooldown -->|No| Ready{Simulation or live monitor ready?}
@@ -126,22 +128,62 @@ commands first and wait for `Front door monitor connected`. Without a mapping,
 or if the initial connection fails, HTTP continues with camera filtering and
 cooldown in simulation mode only. Restart the receiver after correcting the configuration.
 
-A closed-to-open transition starts `DOOR_OPEN_SUPPRESSION_MS` (30 seconds)
-when the Pi receives the update. An initial open reading, duplicate update or
-door closing leaves the deadline unchanged. Reopening restarts the window.
-Crossings remain logged. The first matching reason wins in this order:
-camera exclusion, recent door opening, then chime cooldown. Only a playback decision
-starts the cooldown. Both timers reset when the receiver restarts.
+### Door state machine
+
+```mermaid
+stateDiagram-v2
+    [*] --> Normal : Initially closed
+    [*] --> DoorOpen : Initially open
+    Normal --> DoorOpen : Open
+    DoorOpen --> DoorOpen : Refresh still reports open
+    DoorOpen --> ExitCooldown : Close reported or recovered
+    ExitCooldown --> DoorOpen : Reopen before expiry
+    ExitCooldown --> Normal : 30 seconds after close
+```
+
+Normal means the door permits playback. Camera eligibility and the shared
+chime cooldown still apply. Set the refresh interval and the exit cooldown
+independently in [config.ts](src/config.ts), then rebuild and restart.
+
+An open reading, including the startup snapshot, suppresses playback until
+the door closes. A confirmed close starts `DOOR_CLOSE_SUPPRESSION_MS` (30 seconds).
+Reopening cancels that countdown. An initial closed reading and duplicates
+start no timers. The separate chime cooldown still starts on a playback decision.
+
+While open, the bridge requests a fresh hub device list every 30 seconds
+(`DOOR_REFRESH_INTERVAL_MS`). The Ring library feeds the results through
+the same contact subscription as normal updates. A recovered close starts
+the full exit window at receipt. Unknown readings and failed refreshes
+preserve the last known state. A stale hub or loss of connectivity can
+therefore leave playback suppressed. A refresh cannot recover a complete
+open-close cycle missed between snapshots.
+
+### Checking the door monitor
+
+For temporary diagnostics, set `TRACE_FRONT_DOOR=1` when starting the receiver.
+The console labels every mapped contact update from the Ring library as
+initial, changed or duplicate before filtering. A duplicate may reflect an
+unrelated device update. Times are local receipt times. Keep these logs private.
 
 Each timed suppression logs its reason at the start and end, even without
-another crossing. Reopening replaces the pending door expiry message.
+another crossing. Reopening cancels the pending door expiry message.
 When windows overlap, each end message applies only to the named reason.
 The cooldown starts before cloud acknowledgement.
 
-For a live check with the alarm disarmed, open the door and cross the camera
-line. Expect `Chime suppressed: door recently opened`. Cross again after both
-windows expire and expect one ring in the selected mode. If the camera event arrives before
-the cloud door update, the bridge cannot suppress that earlier crossing.
+For a live check with the alarm disarmed and tracing enabled, follow these steps.
+
+1. Hold the door open for over 30 seconds. Look for `Requesting Ring contact refresh`
+   and a subsequent contact reading. The request log alone only confirms an attempt.
+   A qualifying crossing should log `Chime suppressed: door open`.
+2. Close the door. Refresh requests should stop. Cross within 30 seconds and
+   check for `Chime suppressed: door recently closed`.
+3. Reopen before expiry. The old deadline should pass without an end message.
+   Close again and wait 30 seconds for `Suppression ended: door recently closed`.
+4. Once the independent chime cooldown has also expired, cross again.
+   Expect one playback request in live mode or one simulation in default mode.
+
+If a camera event arrives before the cloud door update, the bridge cannot
+suppress that earlier crossing.
 
 ## Build and run
 
@@ -313,7 +355,7 @@ and check what a user would see. On Raspberry Pi OS the package is
 | [Suppression logs](tests/suppression-logs.test.mjs) | Independent expiry messages and door timer resets |
 | [Live controller](tests/live-chime.test.mjs) | Readiness, pending playback, failure and suppression |
 | [Chime playback](tests/chime.test.mjs) | Simulated target selection, request contents, timeout and failure handling |
-| [Door suppression](tests/front-door.test.mjs) | Sensor selection, reopening, reason priority and exact timer boundaries |
+| [Door suppression](tests/front-door.test.mjs) | Initial open, missed close recovery, polling cleanup and timer boundaries |
 | [Contact monitor](tests/monitor.test.mjs) | Initial states, duplicate updates, independent contacts, unknown readings and cleanup |
 | [Device discovery](tests/discovery.test.mjs) | Simulated device states, missing hub, offline hub, timeout, API failure, token updates and output redaction |
 | [HTTP receiver](tests/http.test.mjs) | GET routing, unmatched URLs, valid and malformed POST bodies and both sides of the 64 KiB limit |
