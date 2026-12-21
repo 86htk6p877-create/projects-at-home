@@ -98,6 +98,8 @@ tracing enabled. Keep real timestamps and device details in private test notes.
 ### Phase 3 — Unattended deployment
 
 - [x] Choose Docker Compose and document the [deployment design](README.md#docker-compose-deployment-plan).
+- [ ] Install Docker Engine and the Compose plugin on the Pi. Verify both
+      while the existing receiver continues running in tmux.
 - [ ] Build a Node.js 24 ARM64 image with a minimal build context and an
       unprivileged runtime. Review installed dependencies and image contents.
 - [ ] Define the bridge in Compose. Validate its configuration and test with
@@ -106,13 +108,17 @@ tracing enabled. Keep real timestamps and device details in private test notes.
       files. Check permissions and graceful shutdown.
 - [ ] Prepare the tmux handover and rollback. Verify the port and Ring token
       directory have a single active owner at each step.
-- [ ] Remove sensitive request details from logs before retaining them.
-      Configure persistent logging with a retention limit.
+- [ ] Move the live receiver from tmux to Compose with its persistent private
+      directory. Confirm the webhook listener, initial sensor state and
+      playback mode before starting monitoring work.
 - [ ] Configure a DHCP reservation and verify the webhook address after reboot.
 - [ ] During a hardware test window, verify startup without login, recovery
       after a crash, clean shutdown and Ring token renewal after reboot.
 
-### Phase 4 — Local monitoring dashboard
+### Phase 4 — Monitoring and dashboard
+
+- [ ] Remove sensitive request details before retaining event history.
+      Configure persistent logging with a retention limit.
 
 - [ ] Define a read-only status model for uptime, Ring connectivity, last
       contact reading, door state and both suppression deadlines.

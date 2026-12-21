@@ -254,8 +254,9 @@ before using any standalone Ring command against the same directory.
 1. Build a versioned image. Test in simulation with a separate loopback port
    and an empty temporary home. Leave the real configuration unmounted.
    Simulation alone can still contact Ring when a sensor mapping exists.
-2. Before enabling retained logs, remove private request details and configure
-   size and rotation limits. Keep the webhook on a trusted network.
+2. Verify token replacement survives container recreation with a disposable
+   directory. Keep the webhook on a trusted network and disable Docker log
+   storage during migration to avoid retaining private request details.
 3. During a planned handover, stop the tmux receiver, then start the Compose
    service with the private directory and production port. Confirm HTTP
    responses, the initial door reading and the intended playback mode.
@@ -266,6 +267,10 @@ before using any standalone Ring command against the same directory.
 5. To roll back, stop the Compose service and confirm it released the port.
    Start the previous receiver from tmux with the current token directory.
    Check the monitor and HTTP response again. Keep the latest rotated token.
+
+After the live bridge is running in Compose, begin [monitoring and dashboard
+work](ROADMAP.md#phase-4--monitoring-and-dashboard). Redact private request
+details and set retention limits before enabling persistent event logs.
 
 ## Build and run
 
