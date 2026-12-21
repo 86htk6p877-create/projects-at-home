@@ -1,4 +1,4 @@
-# Docker image and Compose deployment plan
+# Docker image and Compose
 
 [Home Bridge documentation](../README.md#documentation)
 
@@ -36,7 +36,50 @@ The script removes its temporary container. It never publishes port 8080.
 If it fails, check the image tag and Docker access first. This test does
 not verify Ring connectivity, token rotation or physical playback.
 
-## Planned Compose deployment
+## Test Compose without hardware
+
+The [Compose file](../compose.yaml) defines one service called `bridge`.
+After building `home-bridge:dev`, use Python 3 from the normal Pi account
+inside `home-bridge/`. Review the [test](../tests/compose-smoke.py) and
+Compose file first. Docker commands require administrator privileges.
+
+```sh
+sudo -v
+python3 tests/compose-smoke.py
+```
+
+The first command validates sudo access in the current terminal. The test
+uses that authorization only for Docker commands. It creates a unique Compose
+project, uses an empty temporary directory and publishes an automatically
+assigned port on loopback. No live configuration is needed.
+
+Expect a PASS line after HTTP GET and POST, camera filtering configuration,
+private file permissions, simulated token replacement and clean shutdown.
+A replacement container must read the latest synthetic token. The test
+removes the project and temporary files. If startup fails, check sudo
+authorization and the local image tag. This check requires no camera events.
+
+## Service configuration
+
+Keep settings in a private file outside the checkout. Use
+`sudo docker compose --env-file "$settings" config --quiet` to validate the
+configuration after assigning the absolute file path to the shell variable
+`settings`. This command does not start the receiver.
+
+| Setting | Meaning |
+| --- | --- |
+| `BRIDGE_UID`, `BRIDGE_GID` | Required numeric owner IDs. Run `id -u` and `id -g` as the non-root account owning the private directory. |
+| `BRIDGE_CONFIG_DIR` | Required absolute path to an existing private directory. Compose refuses to create a missing path. |
+| `BRIDGE_TAG` | Local image tag, default `dev`. Use a versioned tag for deployment. |
+| `BRIDGE_BIND_IP`, `BRIDGE_PORT` | Default to loopback and a Docker-assigned port. Set the trusted interface address and port 8080 only at handover. |
+| `LIVE_CHIME`, `TRACE_FRONT_DOOR` | Both default to 0. Set either to 1 to enable its feature. |
+| `CHIME_CAMERA_IDS` | Optional [camera filter](architecture.md#shared-chime-cooldown). Omit to allow all cameras. An empty value blocks all. |
+
+Keep the Ring token in the private directory. Never put it in the settings
+file. The service drops Linux capabilities and runs with a read-only root
+filesystem. Its writable configuration mount allows token rotation. The
+`none` logging driver prevents Docker from retaining private request logs,
+so `docker compose logs` will be unavailable during this stage.
 
 ### Service boundaries
 

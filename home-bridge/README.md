@@ -96,6 +96,7 @@ home-bridge/
 │   └── utils/
 │       └── logger.ts         # Add local timestamps to log messages
 ├── tests/                   # Offline checks and simulated Ring responses
+├── compose.yaml             # Service, ports and persistent storage
 ├── Dockerfile               # Build and runtime image stages
 ├── .dockerignore            # Limit build inputs
 ├── AGENTS.md                 # Project engineering instructions
@@ -109,6 +110,6 @@ home-bridge/
 ## Project status
 
 The bridge supports simulated and live cloud playback. The receiver currently
-runs in tmux. The Docker image supports isolated testing. Compose migration
+runs in tmux. The image and Compose service support isolated testing. Live migration
 and the monitoring dashboard are planned.
 Fully local chime control remains unverified.

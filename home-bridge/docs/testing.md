@@ -67,7 +67,9 @@ before adding checks.
 ## Container check
 
 After building the image, run the [isolated Docker check](docker.md#build-and-test-the-image).
-This is separate from `npm test` because it requires Docker Engine access.
+Then run the [Compose check](docker.md#test-compose-without-hardware) to verify
+port publishing and storage across container replacement. These checks are
+separate from `npm test` because they require Docker Engine access.
 
 ## Hardware checks
 
