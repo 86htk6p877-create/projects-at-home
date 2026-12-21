@@ -19,7 +19,8 @@ export const MAX_BODY_SIZE_BYTES = 64 * 1024;
 
 export const LIVE_CHIME = process.env.LIVE_CHIME === "1";
 export const CHIME_COOLDOWN_MS = 30_000;
-export const DOOR_OPEN_SUPPRESSION_MS = 30_000;
+export const DOOR_REFRESH_INTERVAL_MS = 30_000;
+export const DOOR_CLOSE_SUPPRESSION_MS = 30_000;
 
 // Leave unset to accept all cameras. Keep real identifiers out of source control.
 export const CHIME_CAMERA_IDS = process.env.CHIME_CAMERA_IDS

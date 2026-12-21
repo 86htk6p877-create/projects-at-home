@@ -6,7 +6,7 @@ import { test } from "node:test";
 test("Live playback requires readiness and reserves cooldown before awaiting playback", async t => {
     process.env.LIVE_CHIME = "1";
     process.env.CHIME_CAMERA_IDS = "door,street";
-    const { setChime, handlePersonCrossing, handleFrontDoorOpened } =
+    const { setChime, handlePersonCrossing, handleFrontDoorState } =
         await import("../dist/core/controller.js");
     let now = 0;
     t.mock.method(performance, "now", () => now);
@@ -17,6 +17,7 @@ test("Live playback requires readiness and reserves cooldown before awaiting pla
     handlePersonCrossing("door");
     assert.match(logs.at(-1), /unavailable/);
     setChime({ ring });
+    handleFrontDoorState("closed");
     handlePersonCrossing("door");
     now = 1000;
     handlePersonCrossing("street");
@@ -26,7 +27,8 @@ test("Live playback requires readiness and reserves cooldown before awaiting pla
     assert.match(logs.at(-1), /failed or timed out/);
     handlePersonCrossing("street");
     assert.equal(ring.mock.callCount(), 1);
-    handleFrontDoorOpened();
+    handleFrontDoorState("open");
+    handleFrontDoorState("closed");
     now = 30000;
     handlePersonCrossing("door");
     assert.equal(ring.mock.callCount(), 1);

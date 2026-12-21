@@ -14,12 +14,13 @@
  */
 
 import { performance } from "node:perf_hooks";
-import { LIVE_CHIME, CHIME_CAMERA_IDS, CHIME_COOLDOWN_MS, DOOR_OPEN_SUPPRESSION_MS } from "../config.js";
+import { LIVE_CHIME, CHIME_CAMERA_IDS, CHIME_COOLDOWN_MS, DOOR_CLOSE_SUPPRESSION_MS } from "../config.js";
 import { log } from "../utils/logger.js";
 
 export enum SuppressionReason {
     CameraExcluded = "camera excluded",
-    DoorRecentlyOpened = "door recently opened",
+    DoorOpen = "door open",
+    DoorRecentlyClosed = "door recently closed",
     CooldownActive = "cooldown active"
 }
 
@@ -44,6 +45,7 @@ async function requestPlayback(device: Chime): Promise<void> {
 }
 
 let nextChimeAtMs = 0;
+let doorOpen = false;
 let doorSuppressedUntilMs = 0;
 let doorNotice: NodeJS.Timeout | undefined;
 let cooldownNotice: NodeJS.Timeout | undefined;
@@ -58,12 +60,22 @@ function announceWindow(reason: SuppressionReason, durationMs: number): NodeJS.T
     return notice;
 }
 
-/** Restart the exit window independently of chime activity. */
-export function handleFrontDoorOpened(): void {
-    doorSuppressedUntilMs = performance.now() + DOOR_OPEN_SUPPRESSION_MS;
-    log("Front door opened");
-    clearTimeout(doorNotice);
-    doorNotice = announceWindow(SuppressionReason.DoorRecentlyOpened, DOOR_OPEN_SUPPRESSION_MS);
+/** An initial closed reading is idle. Only a confirmed close after open starts a timer. */
+export function handleFrontDoorState(state: "open" | "closed"): void {
+    const open = state === "open";
+    if (doorOpen === open) return;
+    doorOpen = open;
+    if (open) {
+        clearTimeout(doorNotice);
+        doorSuppressedUntilMs = 0;
+        log("Front door open");
+        log("Suppression started: door open");
+        return;
+    }
+
+    log("Front door closed");
+    doorSuppressedUntilMs = performance.now() + DOOR_CLOSE_SUPPRESSION_MS;
+    doorNotice = announceWindow(SuppressionReason.DoorRecentlyClosed, DOOR_CLOSE_SUPPRESSION_MS);
 }
 
 /** Report the first applicable reason without extending either deadline. */
@@ -71,7 +83,8 @@ function suppressionReason(cameraId: string, nowMs: number): SuppressionReason |
     if (CHIME_CAMERA_IDS && !CHIME_CAMERA_IDS.includes(cameraId)) {
         return SuppressionReason.CameraExcluded;
     }
-    if (nowMs < doorSuppressedUntilMs) return SuppressionReason.DoorRecentlyOpened;
+    if (doorOpen) return SuppressionReason.DoorOpen;
+    if (nowMs < doorSuppressedUntilMs) return SuppressionReason.DoorRecentlyClosed;
     if (nowMs < nextChimeAtMs) return SuppressionReason.CooldownActive;
     return undefined;
 }

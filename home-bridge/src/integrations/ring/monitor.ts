@@ -25,7 +25,8 @@ export interface ContactReading {
 export async function watchContacts(
     contacts: RingDevice[],
     report: (reading: ContactReading) => void,
-    stopped: Promise<void>
+    stopped: Promise<void>,
+    observe?: (state: ContactState, previous?: ContactState) => void
 ): Promise<void> {
     const subscriptions: Array<{ unsubscribe(): void }> = [];
     try {
@@ -33,6 +34,7 @@ export async function watchContacts(
             let previous: ContactState | undefined;
             subscriptions.push(contact.onData.subscribe(data => {
                 const state = contactState(data.faulted);
+                observe?.(state, previous);
                 if (state === previous) return;
                 report({ number: index + 1, state, initial: previous === undefined });
                 previous = state;

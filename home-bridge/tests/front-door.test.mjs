@@ -6,7 +6,10 @@ import { performance } from "node:perf_hooks";
 import { test } from "node:test";
 import { Location, RingApi } from "ring-client-api";
 import { temporaryHome } from "./temp-home.mjs";
-import { monitorFrontDoor } from "../dist/integrations/ring/front-door.js";
+// Configuration is read when the Ring monitor imports the refresh interval.
+process.env.CHIME_CAMERA_IDS = "street,door";
+process.env.LIVE_CHIME = "0";
+const { monitorFrontDoor } = await import("../dist/integrations/ring/front-door.js");
 
 /** Isolate the private configuration in this test process. */
 async function setup(t) {
@@ -27,13 +30,16 @@ test("Absent mapping needs no credentials and invalid mapping fails before authe
     await assert.rejects(monitorFrontDoor(assert.fail, stopped), /Invalid front door mapping/);
 });
 
-test("Only the mapped closed-to-open edge restarts suppression across both cameras", async t => {
+test("A mapped open contact stays suppressed until a confirmed close plus 30 seconds", async t => {
     const dir = await setup(t);
     await writeFile(join(dir, "devices.json"), '{"frontDoorSensor":"entry"}');
     await writeFile(join(dir, "ring-refresh-token"), "dummy-token");
     const ready = Promise.withResolvers();
     const stop = Promise.withResolvers();
+    t.mock.timers.enable({ apis: ["setInterval"] });
+    const requestList = t.mock.fn(async () => { throw new Error("offline"); });
     const contact = {
+        location: { requestList }, assetId: "hub",
         zid: "entry", deviceType: "sensor.contact", data: { faulted: true },
         onData: {
             subscribe(listener) {
@@ -51,13 +57,13 @@ test("Only the mapped closed-to-open edge restarts suppression across both camer
         zid: "other", deviceType: "sensor.contact", data: { faulted: false }
     }]);
     const disconnect = t.mock.method(Location.prototype, "disconnect", () => {});
-    process.env.CHIME_CAMERA_IDS = "street,door";
-    const { handlePersonCrossing, handleFrontDoorOpened } = await import("../dist/core/controller.js");
+    const { handlePersonCrossing, handleFrontDoorState } = await import("../dist/core/controller.js");
     let now = 0;
     t.mock.method(performance, "now", () => now);
     const logs = [];
     t.mock.method(console, "log", line => logs.push(line));
-    const watching = monitorFrontDoor(handleFrontDoorOpened, stop.promise);
+    process.env.TRACE_FRONT_DOOR = "1";
+    const watching = monitorFrontDoor(handleFrontDoorState, stop.promise);
     try {
         const update = await Promise.race([ready.promise, watching]);
         const cross = (ms, camera, reason) => {
@@ -65,30 +71,38 @@ test("Only the mapped closed-to-open edge restarts suppression across both camer
             handlePersonCrossing(camera);
             assert.ok(logs.at(-1).endsWith(reason), logs.at(-1));
         };
-        // Starting open does not imply an exit. A real opening overlaps the cooldown.
-        cross(0, "street", "would ring");
-        cross(1000, "door", "cooldown active");
+        cross(0, "street", "door open");
+        cross(1000, "other", "camera excluded");
+        t.mock.timers.tick(30000);
+        assert.deepEqual(requestList.mock.calls[0].arguments, ["DeviceInfoDocGetList", "hub"]);
+        await Promise.resolve();
+        assert.match(logs.at(-1), /refresh failed/);
+        cross(45000, "door", "door open");
+        update(false);
         update(false);
         update(true);
-        cross(2000, "other", "camera excluded");
-        cross(3000, "door", "door recently opened");
-        update(true);
+        assert.deepEqual(logs.filter(line => line.includes("Ring contact received: "))
+            .map(line => line.split("Ring contact received: ")[1]), [
+            "open (initial)", "closed (changed)", "closed (duplicate)", "open (changed)"
+        ]);
+        assert.equal(logs.filter(line => line.endsWith("Front door closed")).length, 1);
+        update(undefined);
+        cross(80000, "door", "door open");
+        // A missed close is recovered when the hub list refresh emits a closed reading.
+        requestList.mock.mockImplementation(async () => update(false));
+        t.mock.timers.tick(30000);
+        cross(109999, "street", "door recently closed");
         update(false);
-        cross(30999, "street", "door recently opened");
+        cross(110000, "street", "would ring");
+        cross(111000, "door", "cooldown active");
+        t.mock.timers.tick(60000);
+        assert.equal(requestList.mock.callCount(), 2);
         update(true);
-        update(false);
-        cross(60998, "door", "door recently opened");
-        cross(60999, "street", "would ring");
-        cross(61000, "door", "cooldown active");
-        cross(90999, "door", "would ring");
-        update(true);
-        cross(92000, "door", "door recently opened");
-        update(true);
-        update(false);
-        cross(120999, "street", "would ring");
     } finally {
         stop.resolve();
         await watching;
     }
+    t.mock.timers.tick(60000);
+    assert.equal(requestList.mock.callCount(), 2);
     assert.equal(disconnect.mock.callCount(), 1);
 });
