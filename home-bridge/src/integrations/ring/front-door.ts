@@ -6,13 +6,16 @@
  * - Select one contact by persistent ID and forward known states.
  *
  * Design considerations
- * - Refresh the hub inventory while open to recover missed close updates.
+ * - Refresh an open or quiet contact and reconnect when readings stop.
  * - An absent mapping keeps the receiver usable without Ring credentials.
  *
  * Dependencies
  * - Node.js filesystem, Ring session, contact discovery and monitor.
  */
 
+import type { RingDevice } from "ring-client-api";
+import { recoverMonitor, RingSetupError } from "./recovery.js";
+import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -47,60 +50,142 @@ function traceReading(state: ContactState, previous?: ContactState): void {
     log(`Ring contact received: ${state} (${kind})`);
 }
 
-/** Keep the selected sensor subscribed until the receiver stops. */
+const QUIET_CONTACT_MS = 120_000;
+const READING_TIMEOUT_MS = 30_000;
+
+interface DoorMonitor {
+    signal: AbortSignal;
+    ready: () => void;
+    onState: (state: "open" | "closed") => void;
+    setChime?: (device: Chime | undefined) => void;
+    observe?: (state: ContactState) => void;
+}
+
+/** Revoke playback synchronously on loss, then unwind the entire session. */
+async function followContact(contact: RingDevice, device: Chime, monitor: DoorMonitor): Promise<void> {
+    const { signal, setChime, observe, onState, ready } = monitor;
+    const end = new AbortController();
+    let ended = false;
+    let refresh: NodeJS.Timeout | undefined;
+    let watchdog: NodeJS.Timeout | undefined;
+    let awaitingReading = false;
+    let confirmed = false;
+
+    /** Ignore late messages from the old subscription during cleanup. */
+    function finish(): void {
+        if (ended) return;
+        ended = true;
+        setChime?.(undefined);
+        end.abort();
+    }
+
+    /** Only a contact update confirms a refresh, even if sending succeeded. */
+    async function refreshDoor(): Promise<void> {
+        if (ended || awaitingReading) return;
+        awaitingReading = true;
+        clearTimeout(watchdog);
+        watchdog = setTimeout(finish, READING_TIMEOUT_MS);
+        try {
+            if (process.env.TRACE_FRONT_DOOR === "1") log("Requesting Ring contact refresh");
+            await contact.location.requestList("DeviceInfoDocGetList", contact.assetId);
+        } catch {
+            log("Ring contact refresh failed, retaining last door state");
+            finish();
+        }
+    }
+
+    signal.addEventListener("abort", finish, { once: true });
+    const socket = contact.location.onConnected.subscribe(connected => {
+        if (!connected) finish();
+    });
+    const hub = contact.location.onSessionInfo.subscribe(sessions => {
+        if (sessions.some(s => s.assetUuid === contact.assetId && s.connectionStatus !== "online")) finish();
+    });
+    try {
+        if (signal.aborted || contact.location.offlineAssets.includes(contact.assetId)) finish();
+        if (!ended) {
+            watchdog = setTimeout(finish, READING_TIMEOUT_MS);
+            await watchContacts([contact], ({ state }) => {
+                if (ended || state === "unknown") return;
+                if (state === "closed") {
+                    clearInterval(refresh);
+                    refresh = undefined;
+                } else {
+                    refresh ??= setInterval(refreshDoor, DOOR_REFRESH_INTERVAL_MS);
+                }
+                onState(state);
+                if (!confirmed) {
+                    confirmed = true;
+                    ready();
+                    setChime?.(device);
+                    log("Front door monitor connected");
+                }
+            }, once(end.signal, "abort").then(() => undefined), (state, previous) => {
+                if (ended) return;
+                observe?.(state);
+                if (process.env.TRACE_FRONT_DOOR === "1") traceReading(state, previous);
+                if (state === "unknown") {
+                    finish();
+                    return;
+                }
+                awaitingReading = false;
+                clearTimeout(watchdog);
+                watchdog = setTimeout(refreshDoor, QUIET_CONTACT_MS);
+            });
+        }
+    } finally {
+        finish();
+        socket.unsubscribe();
+        hub.unsubscribe();
+        signal.removeEventListener("abort", finish);
+        clearInterval(refresh);
+        clearTimeout(watchdog);
+    }
+    if (!signal.aborted) throw new Error("Ring contact disconnected");
+}
+
+/** Bound discovery by both the session deadline and receiver shutdown. */
+async function connect(id: string, monitor: DoorMonitor): Promise<void> {
+    const { signal } = monitor;
+    await withRingSession(async (api, deadline) => {
+        signal.throwIfAborted();
+        const cleanup = new AbortController();
+        const cancelled = once(signal, "abort", { signal: cleanup.signal }).then((): never => {
+            throw new Error("Receiver stopping");
+        });
+        try {
+            await withContacts(api, Promise.race([deadline, cancelled]), async (inventory, contacts) => {
+                signal.throwIfAborted();
+                const matches = contacts.filter(contact => contact.zid === id);
+                if (matches.length !== 1) {
+                    if (inventory.incomplete) throw new Error("Ring discovery incomplete");
+                    throw new RingSetupError("Front door sensor unavailable");
+                }
+                const device = { ring: () => withDeadline(timeout => playChime(api, timeout)) };
+                await followContact(matches[0], device, monitor);
+            });
+        } finally {
+            cleanup.abort();
+        }
+    });
+}
+
+/** Retry transient failures without opening a second Ring session. */
 export async function monitorFrontDoor(
-    onState: (state: "open" | "closed") => void,
+    onState: DoorMonitor["onState"],
     stopped: Promise<void>,
-    setChime?: (device: Chime | undefined) => void,
-    observe?: (state: ContactState) => void
+    setChime?: DoorMonitor["setChime"],
+    observe?: DoorMonitor["observe"],
+    retrying?: () => void
 ): Promise<void> {
     const id = await loadSensorId();
     if (!id) {
         log("Door suppression disabled: no sensor configured");
         return;
     }
-    await withRingSession((api, deadline) => withContacts(api, deadline, async (_, contacts) => {
-        const matches = contacts.filter(contact => contact.zid === id);
-        if (matches.length !== 1) throw new Error("Front door sensor unavailable");
-
-        const contact = matches[0];
-        let refresh: NodeJS.Timeout | undefined;
-        let sending = false;
-
-        // getDevices() can replay a cached list. A new list updates the same onData stream.
-        async function refreshDoor(): Promise<void> {
-            if (sending) return;
-            sending = true;
-            try {
-                if (process.env.TRACE_FRONT_DOOR === "1") log("Requesting Ring contact refresh");
-                await contact.location.requestList("DeviceInfoDocGetList", contact.assetId);
-            } catch {
-                log("Ring contact refresh failed, retaining last door state");
-            } finally {
-                sending = false;
-            }
-        }
-
-        log("Front door monitor connected");
-        const watching = watchContacts(matches, ({ state }) => {
-            if (state === "unknown") return;
-            if (state === "closed") {
-                clearInterval(refresh);
-                refresh = undefined;
-            } else {
-                refresh ??= setInterval(refreshDoor, DOOR_REFRESH_INTERVAL_MS);
-            }
-            onState(state);
-        }, stopped, (state, previous) => {
-            observe?.(state);
-            if (process.env.TRACE_FRONT_DOOR === "1") traceReading(state, previous);
-        });
-        try {
-            setChime?.({ ring: () => withDeadline(timeout => playChime(api, timeout)) });
-            await watching;
-        } finally {
-            clearInterval(refresh);
-            setChime?.(undefined);
-        }
-    }));
+    const shutdown = new AbortController();
+    void stopped.then(() => shutdown.abort());
+    await recoverMonitor(ready => connect(id, {
+        signal: shutdown.signal, ready, onState, setChime, observe
+    }), shutdown.signal, retrying);
 }

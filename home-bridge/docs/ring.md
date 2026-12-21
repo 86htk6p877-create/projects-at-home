@@ -159,3 +159,28 @@ sound without changing device settings. The command accepts no
 arguments. Confirm playback by ear. A successful API
 response alone cannot verify the sound. The Ring client may retry network
 requests. After a timeout, check for delayed playback before trying again.
+
+
+## Automatic recovery
+
+The [receiver monitor](../src/integrations/ring/front-door.ts) keeps the
+webhook listener running through Ring failures. A disconnected socket,
+unavailable mapped hub, unknown contact or failed refresh disables the
+live chime. Contact and connection listeners are removed before another
+session begins. A new session discovers the contact again and applies its
+initial reading before enabling playback. An open door continues to block
+playback. The controller retains its open state and both timer deadlines
+across session changes. Missed playback decisions are never queued.
+
+The [retry loop](../src/integrations/ring/recovery.ts) waits 5, 10, 20,
+40 and then 60 seconds between attempts. The delay starts after cleanup,
+including pending token writes. Discovery has its own 30-second deadline.
+A confirmed reading resets the delay. Shutdown cancels pending waits.
+Missing configuration leaves the monitor disabled. Invalid mappings, local
+credential failures and recognized authentication rejections require
+operator attention. Check the mapping and saved token before restarting.
+
+Grafana shows `Reconnecting` during backoff. The last known door value can
+be stale. A silent connection can take up to about 150 seconds to detect
+while closed, including the 30-second response window. These timings and
+reconnection under real network loss require the [hardware tests](testing.md#connectivity-outage-tests).

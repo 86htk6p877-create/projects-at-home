@@ -100,6 +100,7 @@ export function startMetrics() {
             monitor = state === "unknown" ? "Unknown reading" : "Subscribed";
             lastReading = process.uptime();
         },
+        retrying() { monitor = "Reconnecting"; },
         offline() { monitor = "Stopped"; }
     };
 }

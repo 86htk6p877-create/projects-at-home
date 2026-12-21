@@ -99,6 +99,19 @@ tracing enabled. Keep real timestamps and device details in private test notes.
 - [ ] Start the receiver with the door already open. Verify suppression and
       polling begin from the first reading and stop polling on close.
 
+### Connectivity hardware checks
+
+Follow the [outage checklist](docs/testing.md#connectivity-outage-tests).
+Record results separately for each case.
+
+- [ ] Restore home Wi-Fi after a sustained outage while the Pi is running.
+- [ ] Boot with Wi-Fi absent and restore it after startup. Verify the
+      previous boot's journal is readable and the webhook address works.
+- [ ] Interrupt only the bridge's Ring connection while Wi-Fi stays up.
+      Change the door state while disconnected and verify resynchronization.
+- [ ] Start the receiver while Ring is unreachable. Restore cloud access
+      and verify automatic recovery without a second receiver restart.
+
 ### Automated regression tests
 
 - [x] Replace the placeholder test script with Node's built-in test runner.
@@ -125,6 +138,33 @@ tracing enabled. Keep real timestamps and device details in private test notes.
 - [x] Move the live receiver from tmux to Compose with its persistent private
       directory. Confirm the webhook listener, initial sensor state and
       playback mode before starting monitoring work.
+
+#### 3A — Ring session recovery
+
+- [x] Implement and test [session retries](docs/ring.md#automatic-recovery)
+      offline, including fresh readings, cleanup and shutdown.
+- [ ] Deploy during an idle window and verify against live hardware.
+
+#### 3B — Wi-Fi and network recovery
+
+- [x] Set the home Wi-Fi profile to retry automatic connection indefinitely.
+- [x] Enable [persistent system logging](docs/testing.md#system-journal)
+      with a 100 MiB target and verify writes on disk.
+- [ ] Evaluate Wi-Fi power saving and a connectivity watchdog. Distinguish
+      Wi-Fi association, local routing, DNS and cloud outages before taking
+      corrective action. Avoid repeated resets when an upstream service fails.
+
+#### 3C — Stable webhook address
+
+- [ ] Configure a DHCP reservation and verify the webhook address after reboot.
+
+#### 3D — Startup and shutdown
+
+- [ ] During a hardware test window, verify startup without login, recovery
+      after a crash, clean shutdown and Ring token renewal after reboot.
+
+#### 3E — Resource characterization
+
 - [ ] After migration, compare the container and the whole Pi against the
       baseline over comparable idle and active periods. Include camera events
       and door polling. Record typical and peak CPU and RAM, sample interval,
@@ -132,9 +172,11 @@ tracing enabled. Keep real timestamps and device details in private test notes.
 - [ ] Measure network traffic, disk reads and writes, image size and log
       growth separately. Check for memory growth over an extended run and
       summarize the capacity left for future projects. Keep raw logs private.
-- [ ] Configure a DHCP reservation and verify the webhook address after reboot.
-- [ ] During a hardware test window, verify startup without login, recovery
-      after a crash, clean shutdown and Ring token renewal after reboot.
+
+#### 3F — Hardware failure tests
+
+Complete the [connectivity checks](#connectivity-hardware-checks) and
+[door scenarios](#deferred-hardware-checks) in a coordinated test window.
 
 ### Phase 4 — Monitoring and dashboard
 

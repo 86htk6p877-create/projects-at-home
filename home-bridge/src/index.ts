@@ -18,7 +18,6 @@ import { HTTP_HOST, HTTP_PORT, LIVE_CHIME } from "./config.js";
 import { createHttpServer } from "./http/server.js";
 import { handleUnifiRequest } from "./integrations/unifi.js";
 import { log } from "./utils/logger.js";
-
 import { startMetrics } from "./metrics.js";
 
 const metrics = process.env.BRIDGE_METRICS === "1" ? startMetrics() : undefined;
@@ -35,7 +34,8 @@ server.listen(HTTP_PORT, HTTP_HOST, () => {
     process.once("SIGTERM", shutdown);
     const stopped = new Promise<void>(resolve => server.once("close", resolve));
     log(LIVE_CHIME ? "Live motion chime requested" : "Simulating chime playback");
-    monitorFrontDoor(handleFrontDoorState, stopped, LIVE_CHIME ? setChime : undefined, metrics?.observe).catch(() => {
+    monitorFrontDoor(handleFrontDoorState, stopped, LIVE_CHIME ? setChime : undefined,
+        metrics?.observe, metrics?.retrying).catch(() => {
         metrics?.offline();
         log("Door suppression unavailable: check sensor mapping and Ring connectivity");
     });
