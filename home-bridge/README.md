@@ -6,16 +6,12 @@ crosses a virtual line. **Playback defaults to simulation.**
 
 ## How it works
 
-A webhook is an HTTP request sent when an event occurs. In the verified
-setup, a camera triggers a UniFi Protect alarm on a UNVR Instant. Alarm
-Manager sends a GET request to the bridge and retains its existing push
-notification action. The bridge logs the detection and replies with `OK`.
+UniFi Protect Alarm Manager sends an HTTP request (a webhook) to the Pi when
+a camera detects a crossing. The alarm can also send its usual push notification.
+Use POST for chime decisions. GET only confirms that a crossing reached the Pi.
 
-[Startup](src/index.ts) connects the [HTTP server](src/http/server.ts) to
-the [UniFi handler](src/integrations/unifi.ts). The handler forwards line
-crossings to the [controller](src/core/controller.ts) and uses the bounded
-[JSON reader](src/http/request.ts) for POST requests. Both routes have received real
-camera events. GET remains diagnostic because it carries no camera or object type.
+[System overview](#runtime-architecture) · [Webhook processing](#webhook-processing) ·
+[Chime decisions](#chime-decisions) · [Door state machine](#door-state-machine)
 
 ## Project structure
 
@@ -56,36 +52,65 @@ home-bridge/
 
 ## Runtime architecture
 
-The UniFi handler checks each POST trigger independently and forwards the
-camera ID for each person crossing to the controller. An HTTP 200 response
-confirms the request was processed, even if no trigger qualified.
-All cameras are eligible by default. If `CHIME_CAMERA_IDS` is set, only
-cameras on that list can trigger the chime.
-The receiver can share its Ring session with the motion chime.
+Two inputs drive the [controller](src/core/controller.ts). A camera crossing
+requests a decision. A contact reading updates the door state for that decision.
 
 ```mermaid
 flowchart TD
-    Protect[UniFi Protect] --> Server[HTTP server]
-    Server --> Handler[UniFi webhook handler]
-    Handler -->|GET /unifi/line-crossing| Diagnostic[Log crossing only]
-    Handler -->|POST /unifi/events| Parse[Parse JSON and inspect triggers]
-    Parse -->|Each person crossing| Log[Log person crossing]
-    Log --> Camera{Camera eligible for chime?}
-    Camera -->|No| Excluded[Log camera exclusion]
-    Camera -->|Yes| ExitWindow{Door suppression active?}
-    Contact[Front door opens] --> Hold[Hold suppression while open]
-    Hold -->|Door closes| Reset[Start 30-second exit window]
-    Hold -.-> ExitWindow
-    Reset -.->|Updates deadline| ExitWindow
-    ExitWindow -->|Yes| Skip[Log open or recently closed]
-    ExitWindow -->|No| Cooldown{Shared cooldown active?}
-    Cooldown -->|Yes| Suppress[Log cooldown suppression]
-    Cooldown -->|No| Ready{Simulation or live monitor ready?}
-    Ready -->|No| SkipLive[Skip playback]
-    Ready -->|Yes| Start[Start 30-second cooldown]
-    Start -->|Default| Simulate[Log simulated ring]
-    Start -->|Live| Ring[Request motion sound]
+    Protect[UniFi Protect] -->|HTTP| Receiver
+    Cloud[Ring cloud] <-->|Contact updates and refreshes| Monitor
+    subgraph Pi[Raspberry Pi]
+        Receiver[Webhook receiver] -->|Person crossing| Controller
+        Monitor[Door monitor] -->|Door state| Controller
+        Controller -->|Live playback| Adapter[Chime adapter]
+    end
+    Adapter -->|Motion sound request| Cloud
+    Cloud --> Chime[Ring Chime]
 ```
+
+[Startup](src/index.ts) connects the receiver and door monitor. In live mode
+the monitor and chime adapter share one Ring session. Simulation logs the
+decision locally.
+
+### Webhook processing
+
+The [HTTP server](src/http/server.ts) passes requests to the
+[UniFi handler](src/integrations/unifi.ts). These are the two supported routes.
+
+```mermaid
+flowchart TD
+    Request[Webhook] -->|GET /unifi/line-crossing| Diagnostic[Log crossing only]
+    Request -->|POST /unifi/events| Parse[Read JSON]
+    Parse -->|Each trigger| Match{Person crossing with camera ID?}
+    Match -->|No| Ignore[Skip this trigger]
+    Match -->|Yes| Notify[Send camera ID to controller]
+```
+
+The [JSON reader](src/http/request.ts) limits POST bodies to 64 KiB.
+HTTP 200 means the bridge processed the request. A request can contain
+zero qualifying triggers or several.
+
+### Chime decisions
+
+The controller logs each person crossing and checks the following conditions
+in order. The first reason that blocks playback appears in the console.
+
+```mermaid
+flowchart TD
+    Camera{Camera eligible?} -->|No| Suppress[Log suppression reason]
+    Camera -->|Yes| Door{Door suppression active?}
+    Door -->|Yes| Suppress
+    Door -->|No| Cooldown{Chime cooldown active?}
+    Cooldown -->|Yes| Suppress
+    Cooldown -->|No| Ready{Simulation or live monitor ready?}
+    Ready -->|No| Skip[Log unavailable device]
+    Ready -->|Yes| Start[Start shared cooldown]
+    Start -->|Default| Simulate[Log simulated ring]
+    Start -->|Live| Play[Request motion sound]
+```
+
+The [door state machine](#door-state-machine) determines when the door blocks
+playback. The [shared cooldown](#shared-chime-cooldown) applies across cameras.
 
 ## Live motion chime
 

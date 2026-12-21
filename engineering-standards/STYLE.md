@@ -28,6 +28,15 @@ Project-specific conventions take precedence.
   Use file headers and function comments within source directories.
 - Update comments and diagrams in the same change as the behaviour they describe.
 
+## Diagrams
+
+- Give each diagram one question to answer. Use a system overview to show
+  which components communicate and a separate flowchart for decision logic.
+- Use a state diagram when behaviour depends on the current state and the
+  events that change it. Include the initial state and relevant timeouts.
+- Show implemented behaviour. Keep protocol details and configuration near
+  the relevant subsystem and link to them from the overview.
+
 ## Library selection and code reuse
 
 - Prefer existing, proven implementations wherever practical.
