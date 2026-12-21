@@ -110,9 +110,9 @@ tracing enabled. Keep real timestamps and device details in private test notes.
       while the existing receiver continues running in tmux.
 - [x] Build a Node.js 24 ARM64 image with a minimal build context and an
       unprivileged runtime. Review installed dependencies and image contents.
-- [ ] Define the bridge in Compose. Validate its configuration and test with
+- [x] Define the bridge in Compose. Validate its configuration and test with
       an isolated loopback port, synthetic events and no live credentials.
-- [ ] Exercise token replacement and container recreation with disposable
+- [x] Exercise token replacement and container recreation with disposable
       files. Check permissions and graceful shutdown.
 - [ ] Before migration, record the native receiver's CPU and resident RAM
       plus Pi-wide CPU, available memory and swap for a baseline.

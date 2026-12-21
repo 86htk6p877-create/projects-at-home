@@ -1,0 +1,29 @@
+# Supply host-specific settings with --env-file outside the checkout.
+services:
+  bridge:
+    build: .
+    image: home-bridge:${BRIDGE_TAG:-dev}
+    user: "${BRIDGE_UID:?Set the directory owner UID}:${BRIDGE_GID:?Set the directory owner GID}"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      LIVE_CHIME: "${LIVE_CHIME:-0}"
+      TRACE_FRONT_DOOR: "${TRACE_FRONT_DOOR:-0}"
+      CHIME_CAMERA_IDS:
+    ports:
+      # Loopback and a Docker-assigned port keep development off the LAN.
+      - target: 8080
+        host_ip: "${BRIDGE_BIND_IP:-127.0.0.1}"
+        published: "${BRIDGE_PORT:-0}"
+    volumes:
+      - type: bind
+        source: "${BRIDGE_CONFIG_DIR:?Set an existing private directory}"
+        target: /home/node/.config/home-bridge
+        bind:
+          create_host_path: false
+    restart: unless-stopped
+    # Request logs currently include addresses and URLs.
+    logging:
+      driver: none
