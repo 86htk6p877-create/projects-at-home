@@ -1,0 +1,7 @@
+# Send only the compiler inputs and locked dependency manifests to Docker.
+**
+!package.json
+!package-lock.json
+!tsconfig.json
+!src/
+!src/**/*.ts

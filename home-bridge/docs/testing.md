@@ -64,6 +64,11 @@ and [device discovery](ring.md#ring-device-discovery) contact Ring and can rotat
 the saved token. Run them separately. See the [testing guidelines](../../engineering-standards/STYLE.md#tests)
 before adding checks.
 
+## Container check
+
+After building the image, run the [isolated Docker check](docker.md#build-and-test-the-image).
+This is separate from `npm test` because it requires Docker Engine access.
+
 ## Hardware checks
 
 Use the [installation guide](installation.md) to start the receiver for

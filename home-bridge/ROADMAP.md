@@ -46,7 +46,15 @@ for setup and manual checks. A checked box covers only the work described on tha
 ## 5. Event processing and security
 
 - [ ] Remove sensitive request details from logs before adding authentication.
-- [ ] Implement webhook authentication and test missing and invalid credentials.
+- [ ] Verify how UniFi Protect Alarm Manager sends credentials when its
+      authentication option is enabled for `POST /unifi/events`. Confirm the
+      authentication scheme and transport requirements with disposable data.
+- [ ] Authenticate UniFi POST requests before processing triggers. Store
+      credentials outside Git and the Docker image. Keep them out of URLs and
+      logs. Preserve the diagnostic GET route and existing push notifications.
+- [ ] Test valid, missing and invalid POST credentials with synthetic events.
+      Verify rejected requests cannot ring the chime or start a cooldown.
+      Confirm delivery from a real alarm during a hardware test window.
 - [ ] Validate observed UniFi fields and translate them into typed internal events.
 - [ ] Filter for person crossings in the controller and test with a simulated chime.
 - [x] Use a monotonic clock for cooldowns. Test two events one second apart
@@ -98,9 +106,9 @@ tracing enabled. Keep real timestamps and device details in private test notes.
 ### Phase 3 — Unattended deployment
 
 - [x] Choose Docker Compose and document the [deployment design](docs/docker.md).
-- [ ] Install Docker Engine and the Compose plugin on the Pi. Verify both
+- [x] Install Docker Engine and the Compose plugin on the Pi. Verify both
       while the existing receiver continues running in tmux.
-- [ ] Build a Node.js 24 ARM64 image with a minimal build context and an
+- [x] Build a Node.js 24 ARM64 image with a minimal build context and an
       unprivileged runtime. Review installed dependencies and image contents.
 - [ ] Define the bridge in Compose. Validate its configuration and test with
       an isolated loopback port, synthetic events and no live credentials.
