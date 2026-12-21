@@ -1,23 +1,24 @@
 // Exercise the private mapping, contact stream and both deadlines without a live account.
 import assert from "node:assert/strict";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { test } from "node:test";
+import { after, test } from "node:test";
 import { Location, RingApi } from "ring-client-api";
 import { temporaryHome } from "./temp-home.mjs";
-// Configuration is read when the Ring monitor imports the refresh interval.
+
+// The credential store resolves HOME once at import. Keep that same private
+// home for the lifetime of this test process, resetting its files per test.
+const home = await temporaryHome({ after });
+process.env.HOME = home;
 process.env.CHIME_CAMERA_IDS = "street,door";
 process.env.LIVE_CHIME = "0";
 const { monitorFrontDoor } = await import("../dist/integrations/ring/front-door.js");
 
 /** Isolate the private configuration in this test process. */
 async function setup(t) {
-    const home = await temporaryHome(t);
-    const old = process.env.HOME;
-    process.env.HOME = home;
-    t.after(() => { process.env.HOME = old; });
     const dir = join(home, ".config/home-bridge");
+    t.after(() => rm(dir, { recursive: true, force: true }));
     await mkdir(dir, { recursive: true });
     return dir;
 }

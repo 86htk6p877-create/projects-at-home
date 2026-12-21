@@ -7,7 +7,7 @@ development, networking and home automation.
 
 | Project | Description | Platform | Language | Status |
 | --- | --- | --- | --- | --- |
-| [Home Bridge](home-bridge/README.md) | Connect UniFi Protect detections to a Ring Chime | Raspberry Pi 5 | TypeScript | In development |
+| [Home Bridge](home-bridge/README.md) | Play an indoor chime when a security camera spots someone approaching the house | Raspberry Pi 5 | TypeScript | In development |
 
 ## Engineering standards
 

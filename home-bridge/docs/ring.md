@@ -87,10 +87,61 @@ At startup the [door monitor](../src/integrations/ring/front-door.ts) reads
 the permanent Ring contact ID as a string. Keep this file private. A numbered
 contact label from discovery is temporary and cannot identify the door reliably.
 
+### Save the private mapping
+
+For an existing system, ask the operator to confirm the mapping on the Pi.
+Leave the file there. Teammates reviewing the project can use the
+[simulation](testing.md#simulate-a-visitor) without any account details.
+
+For a new installation, the Ring account owner can run this one-time command
+from `home-bridge/` after building and verifying the token. Stop the receiver
+and monitor first. Use a private terminal and enter the exact, unique contact
+name from the Ring app. The prompt echoes the name. The command looks up
+the permanent ID in the same session and writes it without printing it.
+
+```sh
+node --input-type=module -e '
+import { writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline/promises";
+import { withRingSession } from "./dist/integrations/ring/session.js";
+import { withContacts } from "./dist/integrations/ring/discovery.js";
+
+const prompt = createInterface({ input: process.stdin, output: process.stdout });
+try {
+    const name = (await prompt.question("Contact name in Ring: ")).trim();
+    if (!name) throw new Error();
+    await withRingSession((api, deadline) => withContacts(api, deadline, async (inventory, contacts) => {
+        const matches = contacts.filter(contact => contact.name === name);
+        if (inventory.incomplete || matches.length !== 1) throw new Error();
+        const frontDoorSensor = matches[0].zid;
+        if (typeof frontDoorSensor !== "string" || !frontDoorSensor.trim()) throw new Error();
+        const path = join(homedir(), ".config", "home-bridge", "devices.json");
+        await writeFile(path, JSON.stringify({ frontDoorSensor }), { flag: "wx", mode: 0o600 });
+        console.log("Private door mapping created.");
+    }));
+} catch {
+    console.error("Mapping failed. Check the name, hub, saved login and existing file.");
+    process.exitCode = 1;
+} finally {
+    prompt.close();
+}
+'
+```
+
+The command requires a complete inventory and refuses to overwrite an existing
+file. If it fails, check the private directory before retrying. Never commit
+this file. Verify the selected contact by opening and closing the intended
+door with playback disabled and following the [door checklist](testing.md#checking-the-door-monitor).
+
+### Confirm startup
+
 With a mapping, the receiver uses the saved Ring session. Stop other Ring
-commands first and wait for `Front door monitor connected`. Without a mapping,
-or if the initial connection fails, HTTP continues with camera filtering and
-cooldown in simulation mode only. Restart the receiver after correcting the configuration.
+commands first and wait for `Front door monitor connected`. If the mapping is absent
+or startup fails, HTTP remains available. Simulation still evaluates crossings.
+Live mode skips playback until the monitor is ready and never falls back to
+simulation. Correct the configuration and restart the receiver.
 
 See the [door state machine](architecture.md#door-state-machine) for
 suppression and polling, and the [door checklist](testing.md#checking-the-door-monitor)

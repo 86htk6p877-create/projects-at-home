@@ -104,7 +104,7 @@ application and its runtime. A container runs that image. Compose records the
 service settings so another Pi can use the same deployment with its own private
 configuration.
 
-| Resource | Planned owner and access |
+| Resource | Owner and access |
 | --- | --- |
 | Webhooks | Publish the bridge on the Pi's trusted network interface at the existing TCP port 8080. Keep the UniFi routes unchanged. |
 | Ring session | Only the bridge connects to Ring and rotates the token. Keep live playback opt-in. |
@@ -130,21 +130,72 @@ file and renames it over the old token. This requires a writable directory.
 Mounting just the token file would obstruct replacement. Stop the receiver
 before using any standalone Ring command against the same directory.
 
-### Startup, recovery and rollback
+## Operate the receiver
 
-1. Build a versioned image. Test in simulation with a separate loopback port
-   and an empty temporary home. Leave the real configuration unmounted.
-   Simulation alone can still contact Ring when a sensor mapping exists.
-2. Verify token replacement survives container recreation with a disposable
-   directory. Keep the webhook on a trusted network and verify the
-   configured log limits before migration.
-3. During a planned handover, stop the tmux receiver, then start the Compose
-   service with the private directory and production port. Confirm HTTP
-   responses, the initial door reading and the intended playback mode.
-4. Use Docker's [restart policy](https://docs.docker.com/engine/containers/start-containers-automatically/)
-   `unless-stopped` with Docker enabled at boot. Verify reboot and crash
-   recovery separately. A running HTTP listener can coexist with a failed
-   Ring connection. Report that condition separately on the dashboard.
-5. To roll back, stop the Compose service and confirm it released the port.
-   Start the previous receiver from tmux with the current token directory.
-   Check the monitor and HTTP response again. Keep the latest rotated token.
+Run these commands from `home-bridge/` on the deployment host. Ask the
+operator for the location of the private settings file. The project name
+and settings must match the running service. The examples use the default
+project name from the checkout directory.
+
+### Inspect and restart
+
+```sh
+read -r -p "Absolute path to the settings file: " settings
+sudo docker compose --env-file "$settings" config --quiet
+sudo docker compose --env-file "$settings" ps
+sudo docker compose --env-file "$settings" images bridge
+```
+
+Check that exactly one bridge is running. Record its image tag and ID
+privately before an update. To pause playback for a standalone Ring command,
+use `sudo docker compose --env-file "$settings" stop bridge`. Resume with
+`sudo docker compose --env-file "$settings" start bridge` after the command exits.
+
+Docker's [restart policy](https://docs.docker.com/engine/containers/start-containers-automatically/)
+is `unless-stopped`. A manually stopped container stays stopped after reboot.
+The [roadmap](../ROADMAP.md#phase-3--unattended-deployment) tracks reboot testing.
+
+### Update a running deployment
+
+1. Keep the current image, its matching Compose file and the previous
+   settings available for rollback. Review the new revision and run the
+   [isolated checks](#build-and-test-the-image) first. Use a unique
+   version tag for the live image so rebuilding `dev` leaves it intact.
+2. From the tested, clean Git checkout, tag the tested image with the
+   commit ID. Keep the old tag intact. Set `BRIDGE_TAG` in the private settings file to the
+   printed value. Keep the same private configuration directory.
+
+   ```sh
+   tag="live-$(git rev-parse --short HEAD)"
+   sudo docker tag home-bridge:dev "home-bridge:$tag"
+   printf '%s\n' "$tag"
+   ```
+
+3. Coordinate a short interruption. Replacing the container discards its
+   stored logs and resets both timers. Apply the selected image without
+   rebuilding it or pulling another version. The same command starts the
+   service for the first time after [configuration](#service-configuration).
+
+   ```sh
+   sudo docker compose --env-file "$settings" config --quiet &&
+     sudo docker compose --env-file "$settings" up -d --no-build --pull never bridge
+   ```
+
+4. Repeat the inspection commands. Check [recent logs](#view-receiver-logs)
+   for the intended playback mode and `Home Bridge listening`. In live mode
+   also require `Front door monitor connected`. With tracing enabled, check
+   the initial contact reading. A running HTTP server alone cannot confirm
+   Ring readiness. Send the diagnostic GET to the configured host and port
+   and expect HTTP 200 with body `OK`. It never requests playback.
+
+### Roll back
+
+If readiness fails, restore the previous Compose file and private service
+settings, including the previous image tag. Repeat step 3 and verify step 4.
+Keep the **latest** token in the same writable directory. Restoring an older
+token can invalidate the login. Never start a second receiver against that
+directory.
+
+The original deployment ran in tmux. When migrating a similar installation,
+stop that process and confirm the port is free before starting Compose.
+Normal Compose updates no longer require tmux.
