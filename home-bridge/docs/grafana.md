@@ -70,3 +70,43 @@ Keep logs private. To pause Grafana run `"${grafana[@]}" stop grafana`.
 Run the start script again to resume. The restart policy is `unless-stopped`.
 To upgrade, review the release, back up data while stopped and update
 the tag and digest together after confirming ARM64 support.
+
+## Bundled data sources
+
+Grafana starts a separate process for each bundled backend it loads.
+The [Compose configuration](../compose.grafana.yaml) sets
+`GF_PLUGINS_DISABLE_PLUGINS` to skip 13 unused backends. Prometheus supplies
+live measurements. Loki remains available for planned event history.
+The built-in TestData source still works. Disabling plugin preinstallation
+alone leaves the bundled backends running.
+
+To use one of the excluded sources, remove its exact ID from the
+comma-separated list and run `bash scripts/start-grafana.sh` from
+`home-bridge/`. The script recreates Grafana with its existing database.
+Remove the entire exclusion setting and rerun the script to restore all
+bundled plugins. After an upgrade, check the list against the new image.
+
+With the Bash array above, run `"${grafana[@]}" top grafana` to inspect
+the processes. Expect Grafana and two plugin processes. Verify the desktop
+and phone views, a live Prometheus panel and the TestData practice query.
+
+### Pi 5 comparison with Grafana 13.4.0
+
+The client replayed the nine Overview panel requests every second for
+one 30-second trial before the change and two 30-second trials after it.
+All 810 requests succeeded. The workload excludes browser rendering and
+Tailscale transport. The CPU numbers include the local test client.
+
+| Measurement | Before | After |
+| --- | ---: | ---: |
+| Grafana processes including plugins | 16 | 3 |
+| Grafana proportional memory after the trials | 765 MiB | 409 MiB |
+| Mean available Pi memory during the trials | 6,381 MiB | 6,452 MiB |
+| Mean whole-Pi CPU | 4.75% | 4.61% |
+| Median time for one refresh | 41.1 ms | 39.5 ms |
+
+Proportional memory divides shared pages among processes. Linux can already
+reclaim many file-backed pages. The 356 MiB reduction in Grafana's footprint
+therefore differs from the observed 71 MiB increase in available host memory.
+These short trials support keeping one-second refresh. CPU and timing
+differences are too small to establish a speed improvement.
