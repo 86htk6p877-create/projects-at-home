@@ -141,17 +141,24 @@ tracing enabled. Keep real timestamps and device details in private test notes.
 - [x] Remove sensitive request details before retaining event history.
       Configure bounded Docker logs for the lifetime of each container.
 
-- [ ] Define a read-only status model for uptime, Ring connectivity, last
-      contact reading, door state and both suppression deadlines.
-- [ ] Choose access controls before exposing household activity on the network.
-      Omit credentials, addresses, raw payloads and device identifiers.
-- [ ] Connect a separate dashboard service to the bridge over an internal
-      Compose network. Verify that it has no access to Ring credentials.
-- [ ] Build a mobile layout using synthetic events. Show stale or unknown
-      readings explicitly and distinguish cloud acceptance from audible playback.
-- [ ] Add bounded history for detections, suppression reasons and chime requests.
-- [ ] Verify the dashboard on an iPhone and check behaviour after a disconnect
-      and restart. Confirm monitoring leaves webhook processing unaffected.
+- [x] 4.1 Document the [Grafana plan](docs/monitoring.md), timer scenarios,
+      measurement method and retention targets. Scope this work to Home Bridge.
+- [ ] Record idle and active resource baselines before adding services.
+      Repeat measurements after each addition.
+- [ ] 4.2 Run Grafana on loopback in Compose with synthetic data. Confirm
+      access controls before exposing any live data to a phone.
+- [ ] 4.3 Add Prometheus on the internal network and verify scrape health.
+- [ ] 4.4 Collect Pi and application resource measurements with minimal access.
+- [ ] 4.5 Build a first system dashboard and practice PromQL queries.
+- [ ] 4.6 Expose typed, read-only bridge metrics including independent
+      suppression gauges, playback outcomes and reading freshness.
+- [ ] 4.7 Build the iPhone overview. Verify [both live countdowns](docs/monitoring.md#walk-through-overlapping-timers),
+      stale data handling and reconnects. Measure one-second refresh overhead.
+- [ ] 4.8 Evaluate Alloy and Loki for collecting sanitized application events.
+- [ ] 4.9 Build activity history and diagnostics. Verify webhook processing
+      continues while monitoring is unavailable.
+- [ ] 4.10 Test [retention](docs/monitoring.md#retention-targets), daily summaries
+      and alert rules with disposable data before enabling them.
 
 ## 8. Fully local operation
 

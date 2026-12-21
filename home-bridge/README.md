@@ -10,6 +10,12 @@ and decides which camera events should make the speaker sound.
 
 ## Why a bridge?
 
+In this setup, UniFi Protect can tell the Pi that someone crossed a line,
+but it cannot tell the Ring Chime to play a sound directly. The two systems
+use separate interfaces. Home Bridge receives the camera event from UniFi
+Protect, decides whether to ring, and sends the command through Ring’s
+cloud API.
+
 Two cameras can see the same visitor a few seconds apart. The first eligible
 crossing rings the chime and starts a 30-second cooldown shared by all cameras.
 A second crossing during that window stays quiet.
@@ -93,6 +99,7 @@ For an existing deployment, see [Compose operations](docs/docker.md#operate-the-
 | Authenticate, discover devices or configure the door contact | [Ring](docs/ring.md) |
 | Run offline checks or diagnose hardware behaviour | [Testing](docs/testing.md) |
 | Build, update or roll back the receiver | [Docker](docs/docker.md) |
+| Explore the proposed Grafana dashboard and live timers | [Monitoring plan](docs/monitoring.md) |
 | Check outstanding work and deferred hardware tests | [Roadmap](ROADMAP.md) |
 
 ## Project structure

@@ -7,7 +7,8 @@ Project-specific conventions take precedence.
 
 - Give each module one responsibility. Keep transport, vendor protocols,
   application decisions and configuration separate.
-- Introduce abstractions when a concrete use case needs them.
+- Design for demonstrated requirements. Keep module boundaries clear and
+  introduce shared abstractions when multiple concrete uses justify them.
 - Name constants by purpose. Include units in names for measured quantities.
 - Phrase booleans as predicates, such as `isReady` or `hasExpired`.
 - Explain constraints and design decisions in comments.
