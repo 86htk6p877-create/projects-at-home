@@ -114,11 +114,20 @@ tracing enabled. Keep real timestamps and device details in private test notes.
       an isolated loopback port, synthetic events and no live credentials.
 - [ ] Exercise token replacement and container recreation with disposable
       files. Check permissions and graceful shutdown.
+- [ ] Before migration, record the native receiver's CPU and resident RAM
+      plus Pi-wide CPU, available memory and swap for a baseline.
 - [ ] Prepare the tmux handover and rollback. Verify the port and Ring token
       directory have a single active owner at each step.
 - [ ] Move the live receiver from tmux to Compose with its persistent private
       directory. Confirm the webhook listener, initial sensor state and
       playback mode before starting monitoring work.
+- [ ] After migration, compare the container and the whole Pi against the
+      baseline over comparable idle and active periods. Include camera events
+      and door polling. Record typical and peak CPU and RAM, sample interval,
+      observation duration and whether CPU percentages refer to one core or all cores.
+- [ ] Measure network traffic, disk reads and writes, image size and log
+      growth separately. Check for memory growth over an extended run and
+      summarize the capacity left for future projects. Keep raw logs private.
 - [ ] Configure a DHCP reservation and verify the webhook address after reboot.
 - [ ] During a hardware test window, verify startup without login, recovery
       after a crash, clean shutdown and Ring token renewal after reboot.
