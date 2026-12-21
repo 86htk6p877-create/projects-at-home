@@ -12,9 +12,9 @@
  * - HTTP server, UniFi and Ring integrations, controller and logger.
  */
 
-import { handleFrontDoorOpened } from "./core/controller.js";
+import { handleFrontDoorState, setChime } from "./core/controller.js";
 import { monitorFrontDoor } from "./integrations/ring/front-door.js";
-import { HTTP_HOST, HTTP_PORT } from "./config.js";
+import { HTTP_HOST, HTTP_PORT, LIVE_CHIME } from "./config.js";
 import { createHttpServer } from "./http/server.js";
 import { handleUnifiRequest } from "./integrations/unifi.js";
 import { log } from "./utils/logger.js";
@@ -30,7 +30,8 @@ server.listen(HTTP_PORT, HTTP_HOST, () => {
     process.once("SIGINT", shutdown);
     process.once("SIGTERM", shutdown);
     const stopped = new Promise<void>(resolve => server.once("close", resolve));
-    monitorFrontDoor(handleFrontDoorOpened, stopped).catch(() => {
+    log(LIVE_CHIME ? "Live motion chime requested" : "Simulating chime playback");
+    monitorFrontDoor(handleFrontDoorState, stopped, LIVE_CHIME ? setChime : undefined).catch(() => {
         log("Door suppression unavailable: check sensor mapping and Ring connectivity");
     });
     log(`Home Bridge listening on ${HTTP_HOST}:${HTTP_PORT}`);

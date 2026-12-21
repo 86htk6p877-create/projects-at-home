@@ -2,20 +2,16 @@
 
 Home Bridge receives UniFi Protect camera events on a Raspberry Pi.
 The first goal is to sound a second-generation Ring Chime when a person
-crosses a virtual line. **The webhook receiver currently simulates ringing.**
+crosses a virtual line. **Playback defaults to simulation.**
 
 ## How it works
 
-A webhook is an HTTP request sent when an event occurs. In the verified
-setup, a camera triggers a UniFi Protect alarm on a UNVR Instant. Alarm
-Manager sends a GET request to the bridge and retains its existing push
-notification action. The bridge logs the detection and replies with `OK`.
+UniFi Protect Alarm Manager sends an HTTP request (a webhook) to the Pi when
+a camera detects a crossing. The alarm can also send its usual push notification.
+Use POST for chime decisions. GET only confirms that a crossing reached the Pi.
 
-[Startup](src/index.ts) connects the [HTTP server](src/http/server.ts) to
-the [UniFi handler](src/integrations/unifi.ts). The handler forwards line
-crossings to the [controller](src/core/controller.ts) and uses the bounded
-[JSON reader](src/http/request.ts) for POST requests. Both routes have received real
-camera events. GET remains diagnostic because it carries no camera or object type.
+[System overview](#runtime-architecture) · [Webhook processing](#webhook-processing) ·
+[Chime decisions](#chime-decisions) · [Door state machine](#door-state-machine)
 
 ## Project structure
 
@@ -38,7 +34,7 @@ home-bridge/
 │   │   ├── ring/
 │   │   │   ├── chime.ts      # Select the target and request playback
 │   │   │   ├── credentials.ts # Private refresh token storage
-│   │   │   ├── front-door.ts # Detect openings of the mapped contact
+│   │   │   ├── front-door.ts # Track and refresh the mapped contact
 │   │   │   ├── session.ts    # Manage authenticated Ring sessions
 │   │   │   ├── monitor.ts     # Filter repeated contact readings
 │   │   │   └── discovery.ts   # Read chimes, base stations and contacts
@@ -56,36 +52,83 @@ home-bridge/
 
 ## Runtime architecture
 
-The UniFi handler checks each POST trigger independently and forwards the
-camera ID for each person crossing to the controller. An HTTP 200 response
-confirms the request was processed, even if no trigger qualified.
-All cameras are eligible by default. If `CHIME_CAMERA_IDS` is set, only
-cameras on that list can trigger the chime.
-The dashed arrow shows the planned connection to the physical chime.
+Two inputs drive the [controller](src/core/controller.ts). A camera crossing
+requests a decision. A contact reading updates the door state for that decision.
 
 ```mermaid
 flowchart TD
-    Protect[UniFi Protect] --> Server[HTTP server]
-    Server --> Handler[UniFi webhook handler]
-    Handler -->|GET /unifi/line-crossing| Diagnostic[Log crossing only]
-    Handler -->|POST /unifi/events| Parse[Parse JSON and inspect triggers]
-    Parse -->|Each person crossing| Log[Log person crossing]
-    Log --> Camera{Camera eligible for chime?}
-    Camera -->|No| Excluded[Log camera exclusion]
-    Camera -->|Yes| ExitWindow{Door suppression active?}
-    Contact[Front door opens] --> Reset[Restart 30-second exit window]
-    Reset -.->|Updates deadline| ExitWindow
-    ExitWindow -->|Yes| Skip[Log recent door opening]
-    ExitWindow -->|No| Cooldown{Shared cooldown active?}
-    Cooldown -->|Yes| Suppress[Log cooldown suppression]
-    Cooldown -->|No| Start[Start 30-second cooldown]
-    Start --> Simulate[Log simulated ring]
-    Start -.-> Ring["Ring Chime (planned)"]
+    Protect[UniFi Protect] -->|HTTP| Receiver
+    Cloud[Ring cloud] <-->|Contact updates and refreshes| Monitor
+    subgraph Pi[Raspberry Pi]
+        Receiver[Webhook receiver] -->|Person crossing| Controller
+        Monitor[Door monitor] -->|Door state| Controller
+        Controller -->|Live playback| Adapter[Chime adapter]
+    end
+    Adapter -->|Motion sound request| Cloud
+    Cloud --> Chime[Ring Chime]
 ```
+
+[Startup](src/index.ts) connects the receiver and door monitor. In live mode
+the monitor and chime adapter share one Ring session. Simulation logs the
+decision locally.
+
+### Webhook processing
+
+The [HTTP server](src/http/server.ts) passes requests to the
+[UniFi handler](src/integrations/unifi.ts). These are the two supported routes.
+
+```mermaid
+flowchart TD
+    Request[Webhook] -->|GET /unifi/line-crossing| Diagnostic[Log crossing only]
+    Request -->|POST /unifi/events| Parse[Read JSON]
+    Parse -->|Each trigger| Match{Person crossing with camera ID?}
+    Match -->|No| Ignore[Skip this trigger]
+    Match -->|Yes| Notify[Send camera ID to controller]
+```
+
+The [JSON reader](src/http/request.ts) limits POST bodies to 64 KiB.
+HTTP 200 means the bridge processed the request. A request can contain
+zero qualifying triggers or several.
+
+### Chime decisions
+
+The controller logs each person crossing and checks the following conditions
+in order. The first reason that blocks playback appears in the console.
+
+```mermaid
+flowchart TD
+    Camera{Camera eligible?} -->|No| Suppress[Log suppression reason]
+    Camera -->|Yes| Door{Door suppression active?}
+    Door -->|Yes| Suppress
+    Door -->|No| Cooldown{Chime cooldown active?}
+    Cooldown -->|Yes| Suppress
+    Cooldown -->|No| Ready{Simulation or live monitor ready?}
+    Ready -->|No| Skip[Log unavailable device]
+    Ready -->|Yes| Start[Start shared cooldown]
+    Start -->|Default| Simulate[Log simulated ring]
+    Start -->|Live| Play[Request motion sound]
+```
+
+The [door state machine](#door-state-machine) determines when the door blocks
+playback. The [shared cooldown](#shared-chime-cooldown) applies across cameras.
+
+## Live motion chime
+
+Run `LIVE_CHIME=1 npm start` after building to enable audible playback for
+this process. Stop standalone Ring commands first. Wait for the front door
+monitor to connect. In live mode the receiver skips crossings until the
+monitor is ready. Missing configuration or failed startup leaves playback
+disabled. An interrupted sensor stream may delay or miss an opening.
+
+Use only on a trusted network. Anyone able to send a matching POST can
+trigger playback. Keep the listener private. The bridge checks for one
+Chime v2 and requests motion once. HTTP acknowledgement is independent of
+Ring acceptance. A failed or timed-out attempt still consumes the cooldown.
+Press Ctrl+C and run `npm start` to resume simulation.
 
 ## Shared chime cooldown
 
-For POST events, the first eligible person crossing logs a simulated ring.
+For POST events, the first eligible person crossing triggers the selected mode.
 All cameras share one 30-second window measured from that decision. Later
 crossings are logged without extending the window. At exactly 30 seconds
 another crossing can ring. Restarting the process clears the cooldown.
@@ -108,19 +151,64 @@ contact label from discovery is temporary and cannot identify the door reliably.
 With a mapping, the receiver uses the saved Ring session. Stop other Ring
 commands first and wait for `Front door monitor connected`. Without a mapping,
 or if the initial connection fails, HTTP continues with camera filtering and
-cooldown only. Restart the receiver after correcting the configuration.
+cooldown in simulation mode only. Restart the receiver after correcting the configuration.
 
-A closed-to-open transition starts `DOOR_OPEN_SUPPRESSION_MS` (30 seconds)
-when the Pi receives the update. An initial open reading, duplicate update or
-door closing leaves the deadline unchanged. Reopening restarts the window.
-Crossings remain logged. The first matching reason wins in this order:
-camera exclusion, recent door opening, then chime cooldown. Only a simulated
-ring starts the cooldown. Both timers reset when the receiver restarts.
+### Door state machine
 
-For a live check with the alarm disarmed, open the door and cross the camera
-line. Expect `Chime suppressed: door recently opened`. Cross again after both
-windows expire and expect a simulated ring. If the camera event arrives before
-the cloud door update, the bridge cannot suppress that earlier crossing.
+```mermaid
+stateDiagram-v2
+    [*] --> Normal : Initially closed
+    [*] --> DoorOpen : Initially open
+    Normal --> DoorOpen : Open
+    DoorOpen --> DoorOpen : Refresh still reports open
+    DoorOpen --> ExitCooldown : Close reported or recovered
+    ExitCooldown --> DoorOpen : Reopen before expiry
+    ExitCooldown --> Normal : 30 seconds after close
+```
+
+Normal means the door permits playback. Camera eligibility and the shared
+chime cooldown still apply. Set the refresh interval and the exit cooldown
+independently in [config.ts](src/config.ts), then rebuild and restart.
+
+An open reading, including the startup snapshot, suppresses playback until
+the door closes. A confirmed close starts `DOOR_CLOSE_SUPPRESSION_MS` (30 seconds).
+Reopening cancels that countdown. An initial closed reading and duplicates
+start no timers. The separate chime cooldown still starts on a playback decision.
+
+While open, the bridge requests a fresh hub device list every 30 seconds
+(`DOOR_REFRESH_INTERVAL_MS`). The Ring library feeds the results through
+the same contact subscription as normal updates. A recovered close starts
+the full exit window at receipt. Unknown readings and failed refreshes
+preserve the last known state. A stale hub or loss of connectivity can
+therefore leave playback suppressed. A refresh cannot recover a complete
+open-close cycle missed between snapshots.
+
+### Checking the door monitor
+
+For temporary diagnostics, set `TRACE_FRONT_DOOR=1` when starting the receiver.
+The console labels every mapped contact update from the Ring library as
+initial, changed or duplicate before filtering. A duplicate may reflect an
+unrelated device update. Times are local receipt times. Keep these logs private.
+
+Each timed suppression logs its reason at the start and end, even without
+another crossing. Reopening cancels the pending door expiry message.
+When windows overlap, each end message applies only to the named reason.
+The cooldown starts before cloud acknowledgement.
+
+For a live check with the alarm disarmed and tracing enabled, follow these steps.
+
+1. Hold the door open for over 30 seconds. Look for `Requesting Ring contact refresh`
+   and a subsequent contact reading. The request log alone only confirms an attempt.
+   A qualifying crossing should log `Chime suppressed: door open`.
+2. Close the door. Refresh requests should stop. Cross within 30 seconds and
+   check for `Chime suppressed: door recently closed`.
+3. Reopen before expiry. The old deadline should pass without an end message.
+   Close again and wait 30 seconds for `Suppression ended: door recently closed`.
+4. Once the independent chime cooldown has also expired, cross again.
+   Expect one playback request in live mode or one simulation in default mode.
+
+If a camera event arrives before the cloud door update, the bridge cannot
+suppress that earlier crossing.
 
 ## Build and run
 
@@ -289,8 +377,10 @@ and check what a user would see. On Raspberry Pi OS the package is
 | Test | Behaviour checked |
 | --- | --- |
 | [Credential storage](tests/credentials.test.mjs) | Private permissions, recovery before and after replacement, overlapping reads, failed writes and link rejection |
+| [Suppression logs](tests/suppression-logs.test.mjs) | Independent expiry messages and door timer resets |
+| [Live controller](tests/live-chime.test.mjs) | Readiness, pending playback, failure and suppression |
 | [Chime playback](tests/chime.test.mjs) | Simulated target selection, request contents, timeout and failure handling |
-| [Door suppression](tests/front-door.test.mjs) | Sensor selection, reopening, reason priority and exact timer boundaries |
+| [Door suppression](tests/front-door.test.mjs) | Initial open, missed close recovery, polling cleanup and timer boundaries |
 | [Contact monitor](tests/monitor.test.mjs) | Initial states, duplicate updates, independent contacts, unknown readings and cleanup |
 | [Device discovery](tests/discovery.test.mjs) | Simulated device states, missing hub, offline hub, timeout, API failure, token updates and output redaction |
 | [HTTP receiver](tests/http.test.mjs) | GET routing, unmatched URLs, valid and malformed POST bodies and both sides of the 64 KiB limit |
