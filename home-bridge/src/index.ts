@@ -34,5 +34,5 @@ server.listen(HTTP_PORT, HTTP_HOST, () => {
     monitorFrontDoor(handleFrontDoorState, stopped, LIVE_CHIME ? setChime : undefined).catch(() => {
         log("Door suppression unavailable: check sensor mapping and Ring connectivity");
     });
-    log(`Home Bridge listening on ${HTTP_HOST}:${HTTP_PORT}`);
+    log(`Home Bridge listening on port ${HTTP_PORT}`);
 });

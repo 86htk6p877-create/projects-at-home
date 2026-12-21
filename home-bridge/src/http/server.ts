@@ -29,7 +29,8 @@ function send(response: ServerResponse, status: StatusCodes, body: string): void
 /** Return an unbound server. A handler result of false maps to HTTP 404. */
 export function createHttpServer(handleRequest: RequestHandler): Server {
     return createServer(async (request, response) => {
-        log(`${request.socket.remoteAddress} - ${request.method} ${request.url}`);
+        // Retain the HTTP outcome without storing client addresses or request data.
+        response.once("finish", () => log(`HTTP ${response.statusCode}`));
 
         try {
             const handled = await handleRequest(request);

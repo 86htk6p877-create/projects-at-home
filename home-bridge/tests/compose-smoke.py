@@ -91,8 +91,12 @@ def main() -> None:
             assert token.read_text() == "second"
             assert token.stat().st_mode & 0o777 == 0o600
             assert state.stat().st_mode & 0o777 == 0o700
+            logs = compose("logs", "--no-color", "bridge")
+            assert "HTTP 200" in logs and "Chime simulation: would ring" in logs
+            assert "/unifi/" not in logs
             compose("stop")
             assert run("inspect", "-f", "{{.State.ExitCode}}", original) == "0"
+            assert "HTTP 200" in compose("logs", "--no-color", "bridge")
             replacement = start()
             assert original and replacement and original != replacement
             token_command('if (await store.loadRefreshToken() !== "second") process.exit(1);')

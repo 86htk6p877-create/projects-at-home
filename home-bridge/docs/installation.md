@@ -8,7 +8,7 @@ The target is a Raspberry Pi 5 running 64-bit Raspberry Pi OS with Node.js
 24 and npm. You can try the receiver with curl without a camera or chime.
 
 **Use a trusted test network.** The server accepts unauthenticated HTTP on
-all IPv4 interfaces on port 8080. It logs source addresses and request URLs.
+all IPv4 interfaces on port 8080. It logs response status codes and event decisions.
 Keep it off the public internet and
 use fictional data. Do not start a second instance on an occupied port.
 

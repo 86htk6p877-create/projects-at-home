@@ -6,6 +6,8 @@ import { createHttpServer } from "../dist/http/server.js";
 import { handleUnifiRequest } from "../dist/integrations/unifi.js";
 
 test("Webhook routes, JSON responses and the 64 KiB boundary", async t => {
+    const messages = [];
+    t.mock.method(console, "log", line => messages.push(line));
     const server = createHttpServer(handleUnifiRequest);
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
@@ -21,7 +23,13 @@ test("Webhook routes, JSON responses and the 64 KiB boundary", async t => {
 
     await check("/unifi/line-crossing", 200, "OK");
     await check("/unifi/line-crossing?test", 404, "Not Found");
-    await check("/unknown", 404, "Not Found");
+    await check("/private-path?key=private-query", 404, "Not Found");
+    await check("/unifi/events", 200, "OK", '{"field":"private-body"}');
+    assert.ok(messages.some(line => line.endsWith("HTTP 404")));
+    assert.ok(messages.some(line => line.endsWith("HTTP 200")));
+    for (const line of messages) {
+        assert.doesNotMatch(line, /private-|\/unifi|127\.0\.0\.1/);
+    }
     await check("/unifi/events", 200, "OK", '{"test":true}');
     await check("/unifi/events", 400, "Invalid JSON", "{");
     for (const size of [65_535, 65_536]) {

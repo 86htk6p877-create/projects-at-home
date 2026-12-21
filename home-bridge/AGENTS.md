@@ -28,8 +28,8 @@ first. Before proposing or editing a change, read each applicable guide.
   Run automated HTTP tests on a separate loopback port assigned by the OS.
 - `POST /unifi/events` accepts JSON up to 64 KiB. Verify the actual UniFi
   payload format before defining its schema. Use sanitized test fixtures.
-- The receiver logs URLs and omits POST bodies. Keep credentials out
-  of requests during testing and address logging before adding authentication.
+- Keep request logs limited to HTTP outcomes. Omit addresses, URLs,
+  headers and bodies. Use synthetic data for testing.
 
 ## Design decisions
 
