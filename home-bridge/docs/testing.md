@@ -2,6 +2,54 @@
 
 [Home Bridge documentation](../README.md#documentation)
 
+## Simulate a visitor
+
+After the [quick start](../README.md#try-it-without-hardware), run this block
+from `home-bridge/`. It loads the compiled HTTP server and UniFi handler,
+skipping the startup code that connects to Ring. The operating system assigns
+a free loopback port. Both requests go to this temporary receiver.
+
+```sh
+LIVE_CHIME=0 CHIME_CAMERA_IDS=street,door node --input-type=module <<'JS'
+import { once } from "node:events";
+import { createHttpServer } from "./dist/http/server.js";
+import { handleUnifiRequest } from "./dist/integrations/unifi.js";
+
+const server = createHttpServer(handleUnifiRequest);
+server.listen(0, "localhost");
+await once(server, "listening");
+try {
+    const url = `http://localhost:${server.address().port}/unifi/events`;
+    for (const camera of ["street", "door"]) {
+        const sourceEvent = { camera, type: "smartDetectLine", smartDetectTypes: ["person"] };
+        const trigger = { key: "line_crossed", sourceEvent };
+        const response = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ alarm: { triggers: [trigger] } })
+        });
+        if (response.status !== 200 || await response.text() !== "OK") {
+            throw new Error("Unexpected webhook response");
+        }
+    }
+} finally {
+    server.close();
+}
+JS
+```
+
+Both requests should log `Person crossing detected` and `HTTP 200`. Look for
+these two decisions in order among the timestamped messages.
+
+```text
+Chime simulation: would ring
+Chime suppressed: cooldown active
+```
+
+The second camera shares the first camera's [cooldown](architecture.md#shared-chime-cooldown).
+The process exits on its own. Running the block again starts a fresh controller.
+If a compiled module is missing, check the working directory and run `npm run build`.
+
 ## Automated checks
 
 Run the following commands from `home-bridge/` on Linux after installing
@@ -117,7 +165,8 @@ Expect HTTP 200 with body `OK` and a `Line crossing detected` log entry.
 This simulates the webhook. To test the camera path, trigger the configured
 line-crossing alarm and check both the server log and push notification.
 
-Try a synthetic JSON body, then a deliberately incomplete one. The
+The first POST below checks JSON parsing only. It has no person trigger.
+The second POST is deliberately incomplete. The
 `--data` option makes curl send a POST request.
 
 ```sh

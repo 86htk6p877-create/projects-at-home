@@ -21,7 +21,8 @@ for setup and manual checks. A checked box covers only the work described on tha
 - [x] Implement JSON parsing and a 64 KiB limit for `POST /unifi/events`.
 - [x] Verify POST responses with synthetic requests.
 - [x] Inspect real UniFi POST events from two cameras privately.
-- [ ] Create a sanitized test fixture.
+- [ ] Create a sanitized fixture from an observed payload. The current
+      simulation uses a minimal synthetic event.
 
 ## 3. Engineering foundation
 
@@ -38,7 +39,8 @@ for setup and manual checks. A checked box covers only the work described on tha
 - [x] Replace numeric HTTP status codes with constants from `http-status-codes`.
 - [x] Move UniFi request handling into its own integration module.
 - [x] Separate JSON syntax errors from unexpected handler failures.
-- [ ] Distinguish schema validation errors once the payload format is known.
+- [ ] Distinguish a malformed alarm structure from a valid alarm with no
+      qualifying triggers. Both currently return HTTP 200 for valid JSON.
 - [x] Build and manually check GET, POST, unknown URLs and body size boundaries.
 - [ ] Verify the refactored GET path with a camera and confirm push notifications.
 - [ ] Review files and Git history for private data before requesting publication approval.
@@ -55,8 +57,10 @@ for setup and manual checks. A checked box covers only the work described on tha
 - [ ] Test valid, missing and invalid POST credentials with synthetic events.
       Verify rejected requests cannot ring the chime or start a cooldown.
       Confirm delivery from a real alarm during a hardware test window.
-- [ ] Validate observed UniFi fields and translate them into typed internal events.
-- [ ] Filter for person crossings in the controller and test with a simulated chime.
+- [x] Match person line crossings in the UniFi handler and pass qualifying
+      camera IDs to the controller. Test simulated playback and cooldown.
+- [ ] Define a typed internal crossing event if the controller needs more
+      than the camera ID. Keep UniFi field names in the integration.
 - [x] Use a monotonic clock for cooldowns. Test two events one second apart
       and events immediately before, at and after cooldown expiry.
 

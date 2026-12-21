@@ -1,21 +1,37 @@
 # Home Bridge
 
-Home Bridge receives UniFi Protect camera events on a Raspberry Pi.
-The first goal is to sound a second-generation Ring Chime when a person
-crosses a virtual line. **Playback defaults to simulation.**
+A visitor walks up the front path. A security camera spots them and a chime
+sounds inside the house, even if the visitor never presses the doorbell.
+
+**UniFi Protect** is the camera system. It reports when a person crosses a
+virtual line drawn on the camera view. **Ring Chime** is a plug-in speaker
+that plays a notification sound indoors. Home Bridge runs on a Raspberry Pi
+and decides which camera events should make the speaker sound.
+
+## Why a bridge?
+
+Two cameras can see the same visitor a few seconds apart. The first eligible
+crossing rings the chime and starts a 30-second cooldown shared by all cameras.
+A second crossing during that window stays quiet.
+
+Someone leaving the house crosses the same lines. When the Pi learns that
+the front door is open, it suppresses the chime until 30 seconds after the
+door closes. Reopening cancels that countdown. UniFi push notifications
+remain independent of the chime.
+
+## Current status
+
+**Playback defaults to simulation.** The live deployment runs in Docker
+Compose and uses Ring's cloud for contact updates and playback. The webhook
+accepts unauthenticated requests, so keep it on a trusted network. Fully
+local operation and a monitoring dashboard are [future work](ROADMAP.md).
 
 ## How it works
 
-UniFi Protect Alarm Manager sends an HTTP request (a webhook) to the Pi when
-a camera detects a crossing. The alarm can also send its usual push notification.
-Use POST for chime decisions. GET only confirms that a crossing reached the Pi.
-
-## Hardware and software
-
-The target is a Raspberry Pi 5 with 64-bit Raspberry Pi OS, Node.js 24 and npm.
-The live setup uses a UNVR Instant, UniFi Protect cameras, a second-generation
-Ring Chime and a Ring Alarm contact sensor with its base station.
-You can run the offline tests without these devices.
+When a camera detects a crossing, UniFi Protect sends a message to the Pi
+over the network. This automatic HTTP request is called a webhook. A POST
+request includes the camera and detection details the bridge needs to decide
+whether to ring. A GET request only confirms that a message reached the Pi.
 
 ## Runtime architecture
 
@@ -39,10 +55,11 @@ flowchart TD
 the monitor and chime adapter share one Ring session. Simulation logs the
 decision locally.
 
-## Quick start
+## Try it without hardware
 
-From the repository root in a fresh checkout, install the locked dependencies
-and run the offline suite. The test command builds the TypeScript first.
+On Linux with Node.js 24 and npm, start in the repository root of a fresh
+checkout. Installation downloads locked dependencies. The tests build
+TypeScript and run offline.
 
 ```sh
 cd home-bridge
@@ -50,9 +67,21 @@ npm ci
 npm test
 ```
 
-To receive webhooks, follow [installation and startup](docs/installation.md).
-The receiver listens on port 8080 without authentication. Keep it on a trusted
-network. Simulation can contact Ring when private device settings are present.
+Next, [simulate a visitor passing two cameras](docs/testing.md#simulate-a-visitor).
+Expect one simulated ring followed by one suppressed crossing. The example
+uses a temporary local port and needs no camera, Ring account or Docker.
+
+## Live setup
+
+The target is a Raspberry Pi 5 with 64-bit Raspberry Pi OS, Node.js 24 and npm.
+The live setup uses a UNVR Instant video recorder, UniFi Protect cameras, a second-generation
+Ring Chime and a Ring Alarm contact sensor with its base station. The sensor
+reports whether the front door is open or closed.
+
+Start with [installation](docs/installation.md), then follow the
+[Ring setup](docs/ring.md) and [UniFi webhook guide](docs/unifi.md).
+Even in simulation, a configured contact can open a live Ring session.
+For an existing deployment, see [Compose operations](docs/docker.md#operate-the-receiver).
 
 ## Documentation
 
@@ -63,7 +92,7 @@ network. Simulation can contact Ring when private device settings are present.
 | Configure alarm webhooks and check person detection fields | [UniFi Protect](docs/unifi.md) |
 | Authenticate, discover devices or configure the door contact | [Ring](docs/ring.md) |
 | Run offline checks or diagnose hardware behaviour | [Testing](docs/testing.md) |
-| Build and test the image or review the migration plan | [Docker](docs/docker.md) |
+| Build, update or roll back the receiver | [Docker](docs/docker.md) |
 | Check outstanding work and deferred hardware tests | [Roadmap](ROADMAP.md) |
 
 ## Project structure
@@ -106,10 +135,3 @@ home-bridge/
 ├── package-lock.json         # Resolved dependency versions
 └── tsconfig.json             # TypeScript compiler settings
 ```
-
-## Project status
-
-The bridge supports simulated and live cloud playback. The receiver currently
-runs in Docker Compose with [rotating logs](docs/docker.md#view-receiver-logs).
-The monitoring dashboard is planned.
-Fully local chime control remains unverified.
