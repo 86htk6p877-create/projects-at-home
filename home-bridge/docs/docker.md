@@ -3,7 +3,7 @@
 [Home Bridge documentation](../README.md#documentation)
 
 The [Dockerfile](../Dockerfile) builds a local image. The live receiver
-still runs in tmux. Compose deployment remains on the
+runs in Compose. Reboot testing remains on the
 [roadmap](../ROADMAP.md#phase-3--unattended-deployment).
 
 ## Build and test the image
@@ -70,6 +70,7 @@ configuration after assigning the absolute file path to the shell variable
 | --- | --- |
 | `BRIDGE_UID`, `BRIDGE_GID` | Required numeric owner IDs. Run `id -u` and `id -g` as the non-root account owning the private directory. |
 | `BRIDGE_CONFIG_DIR` | Required absolute path to an existing private directory. Compose refuses to create a missing path. |
+| `BRIDGE_TZ` | Time zone for application timestamps. Defaults to UTC. Use the Pi’s time zone for local event correlation. |
 | `BRIDGE_TAG` | Local image tag, default `dev`. Use a versioned tag for deployment. |
 | `BRIDGE_BIND_IP`, `BRIDGE_PORT` | Default to loopback and a Docker-assigned port. Set the trusted interface address and port 8080 only at handover. |
 | `LIVE_CHIME`, `TRACE_FRONT_DOOR` | Both default to 0. Set either to 1 to enable its feature. |
@@ -77,11 +78,26 @@ configuration after assigning the absolute file path to the shell variable
 
 Keep the Ring token in the private directory. Never put it in the settings
 file. The service drops Linux capabilities and runs with a read-only root
-filesystem. Its writable configuration mount allows token rotation. The
-`none` logging driver prevents Docker from retaining private request logs,
-so `docker compose logs` will be unavailable during this stage.
+filesystem. Its writable configuration mount allows token rotation.
 
-### Service boundaries
+## View receiver logs
+
+For the default project and service names, run this from any directory.
+
+```sh
+sudo docker logs --tail 100 --follow home-bridge-bridge-1
+```
+
+This shows the last 100 lines and streams new events. Ctrl+C stops the viewer
+and leaves the bridge running. Use `--since 30m` to select the last half hour.
+
+The [local logging driver](https://docs.docker.com/engine/logging/drivers/local/)
+rotates at 5 MiB and keeps up to three files. History survives a restart of
+the same container. Removing or replacing it discards its history. Request
+logs omit addresses, URLs, headers and bodies. Door and camera timestamps
+still reveal household activity. Keep the output private.
+
+## Service boundaries
 
 Start with one Compose service, `bridge`. A Docker image packages the compiled
 application and its runtime. A container runs that image. Compose records the
@@ -120,8 +136,8 @@ before using any standalone Ring command against the same directory.
    and an empty temporary home. Leave the real configuration unmounted.
    Simulation alone can still contact Ring when a sensor mapping exists.
 2. Verify token replacement survives container recreation with a disposable
-   directory. Keep the webhook on a trusted network and disable Docker log
-   storage during migration to avoid retaining private request details.
+   directory. Keep the webhook on a trusted network and verify the
+   configured log limits before migration.
 3. During a planned handover, stop the tmux receiver, then start the Compose
    service with the private directory and production port. Confirm HTTP
    responses, the initial door reading and the intended playback mode.
@@ -132,7 +148,3 @@ before using any standalone Ring command against the same directory.
 5. To roll back, stop the Compose service and confirm it released the port.
    Start the previous receiver from tmux with the current token directory.
    Check the monitor and HTTP response again. Keep the latest rotated token.
-
-After the live bridge is running in Compose, begin [monitoring and dashboard
-work](../ROADMAP.md#phase-4--monitoring-and-dashboard). Redact private request
-details and set retention limits before enabling persistent event logs.

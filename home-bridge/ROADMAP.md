@@ -45,7 +45,7 @@ for setup and manual checks. A checked box covers only the work described on tha
 
 ## 5. Event processing and security
 
-- [ ] Remove sensitive request details from logs before adding authentication.
+- [x] Remove sensitive request details from logs before adding authentication.
 - [ ] Verify how UniFi Protect Alarm Manager sends credentials when its
       authentication option is enabled for `POST /unifi/events`. Confirm the
       authentication scheme and transport requirements with disposable data.
@@ -114,11 +114,11 @@ tracing enabled. Keep real timestamps and device details in private test notes.
       an isolated loopback port, synthetic events and no live credentials.
 - [x] Exercise token replacement and container recreation with disposable
       files. Check permissions and graceful shutdown.
-- [ ] Before migration, record the native receiver's CPU and resident RAM
+- [x] Before migration, record the native receiver's CPU and resident RAM
       plus Pi-wide CPU, available memory and swap for a baseline.
-- [ ] Prepare the tmux handover and rollback. Verify the port and Ring token
+- [x] Prepare the tmux handover and rollback. Verify the port and Ring token
       directory have a single active owner at each step.
-- [ ] Move the live receiver from tmux to Compose with its persistent private
+- [x] Move the live receiver from tmux to Compose with its persistent private
       directory. Confirm the webhook listener, initial sensor state and
       playback mode before starting monitoring work.
 - [ ] After migration, compare the container and the whole Pi against the
@@ -134,8 +134,8 @@ tracing enabled. Keep real timestamps and device details in private test notes.
 
 ### Phase 4 — Monitoring and dashboard
 
-- [ ] Remove sensitive request details before retaining event history.
-      Configure persistent logging with a retention limit.
+- [x] Remove sensitive request details before retaining event history.
+      Configure bounded Docker logs for the lifetime of each container.
 
 - [ ] Define a read-only status model for uptime, Ring connectivity, last
       contact reading, door state and both suppression deadlines.

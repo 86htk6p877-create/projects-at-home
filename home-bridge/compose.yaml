@@ -9,6 +9,7 @@ services:
     security_opt:
       - no-new-privileges:true
     environment:
+      TZ: "${BRIDGE_TZ:-UTC}"
       LIVE_CHIME: "${LIVE_CHIME:-0}"
       TRACE_FRONT_DOOR: "${TRACE_FRONT_DOOR:-0}"
       CHIME_CAMERA_IDS:
@@ -24,6 +25,9 @@ services:
         bind:
           create_host_path: false
     restart: unless-stopped
-    # Request logs currently include addresses and URLs.
+    # Keep recent diagnostics while bounding disk use on the Pi.
     logging:
-      driver: none
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "3"

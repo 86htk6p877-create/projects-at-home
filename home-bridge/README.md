@@ -110,6 +110,6 @@ home-bridge/
 ## Project status
 
 The bridge supports simulated and live cloud playback. The receiver currently
-runs in tmux. The image and Compose service support isolated testing. Live migration
-and the monitoring dashboard are planned.
+runs in Docker Compose with [rotating logs](docs/docker.md#view-receiver-logs).
+The monitoring dashboard is planned.
 Fully local chime control remains unverified.
