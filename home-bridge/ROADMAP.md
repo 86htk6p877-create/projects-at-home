@@ -3,8 +3,8 @@
 **First milestone:** Sound a second-generation Ring Chime once when a person
 crosses a virtual line, while preserving UniFi push notifications.
 
-The bridge currently logs events. See the [README](README.md) for setup and
-manual checks. A checked box covers only the work described on that line.
+The bridge supports simulated and live motion chimes. See the [README](README.md)
+for setup and manual checks. A checked box covers only the work described on that line.
 
 ## 1. Platform bring-up
 
@@ -59,7 +59,6 @@ manual checks. A checked box covers only the work described on that line.
 - [x] Subscribe to contact updates and distinguish initial readings from transitions.
 - [x] Identify the front door contact and save its persistent ID privately.
 - [x] Simulate door-open suppression and test the independent 30-second deadlines.
-- [ ] Verify door-event timing and suppression during a real exit.
 - [x] Store refresh tokens outside version control and keep them out of logs.
 - [x] Complete live Ring login with two-factor authentication on the Pi.
 - [x] Verify saved-token authentication twice in separate processes.
@@ -67,8 +66,26 @@ manual checks. A checked box covers only the work described on that line.
 - [x] Exercise the standalone chime command adapter with a simulated transport.
 - [x] Verify physical chime activation independently of the webhook receiver.
 - [x] Connect the Ring adapter to the controller through the `Chime` interface.
-- [ ] Verify a real crossing rings the chime once and preserves push notifications.
 - [ ] Test recovery after cloud or network failures.
+
+### Deferred hardware checks
+
+Use the [door monitor checklist](README.md#checking-the-door-monitor) with
+tracing enabled. Keep real timestamps and device details in private test notes.
+
+- [ ] Hold the door open for at least 65 seconds. Check for two refresh
+      requests and corresponding contact readings. Confirm a crossing after
+      30 seconds stays silent while the door is open.
+- [ ] Close the door. Confirm polling stops and a crossing within 30 seconds
+      logs door suppression. Check that suppression ends 30 seconds after close.
+- [ ] Reopen during the countdown. Verify the original expiry is cancelled
+      and the next close starts a full 30 seconds.
+- [ ] Walk out normally. Compare the arrival order of door and camera events
+      and confirm neither camera triggers an audible chime.
+- [ ] After both timers expire, approach past both cameras within 30 seconds.
+      Confirm two detections, one audible motion chime and UniFi push delivery.
+- [ ] Start the receiver with the door already open. Verify suppression and
+      polling begin from the first reading and stop polling on close.
 
 ### Automated regression tests
 
@@ -76,13 +93,38 @@ manual checks. A checked box covers only the work described on that line.
 - [x] Test GET success and unmatched routes on an isolated loopback port.
 - [x] Test valid and malformed JSON and bodies of 65,535, 65,536 and 65,537 bytes.
 
-## 7. Monitoring and deployment
+## 7. Deployment and monitoring
 
-- [ ] Add persistent event logging with a retention limit.
-- [ ] Build a local monitoring dashboard usable from an iPhone.
-- [ ] Configure a DHCP reservation and verify connectivity after reboot.
-- [ ] Configure automatic startup with systemd and verify restart behaviour.
-- [ ] Evaluate Docker and Docker Compose for deployment.
+### Phase 3 — Unattended deployment
+
+- [x] Choose Docker Compose and document the [deployment design](README.md#docker-compose-deployment-plan).
+- [ ] Build a Node.js 24 ARM64 image with a minimal build context and an
+      unprivileged runtime. Review installed dependencies and image contents.
+- [ ] Define the bridge in Compose. Validate its configuration and test with
+      an isolated loopback port, synthetic events and no live credentials.
+- [ ] Exercise token replacement and container recreation with disposable
+      files. Check permissions and graceful shutdown.
+- [ ] Prepare the tmux handover and rollback. Verify the port and Ring token
+      directory have a single active owner at each step.
+- [ ] Remove sensitive request details from logs before retaining them.
+      Configure persistent logging with a retention limit.
+- [ ] Configure a DHCP reservation and verify the webhook address after reboot.
+- [ ] During a hardware test window, verify startup without login, recovery
+      after a crash, clean shutdown and Ring token renewal after reboot.
+
+### Phase 4 — Local monitoring dashboard
+
+- [ ] Define a read-only status model for uptime, Ring connectivity, last
+      contact reading, door state and both suppression deadlines.
+- [ ] Choose access controls before exposing household activity on the network.
+      Omit credentials, addresses, raw payloads and device identifiers.
+- [ ] Connect a separate dashboard service to the bridge over an internal
+      Compose network. Verify that it has no access to Ring credentials.
+- [ ] Build a mobile layout using synthetic events. Show stale or unknown
+      readings explicitly and distinguish cloud acceptance from audible playback.
+- [ ] Add bounded history for detections, suppression reasons and chime requests.
+- [ ] Verify the dashboard on an iPhone and check behaviour after a disconnect
+      and restart. Confirm monitoring leaves webhook processing unaffected.
 
 ## 8. Fully local operation
 

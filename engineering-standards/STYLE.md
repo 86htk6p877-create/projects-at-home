@@ -37,6 +37,26 @@ Project-specific conventions take precedence.
 - Show implemented behaviour. Keep protocol details and configuration near
   the relevant subsystem and link to them from the overview.
 
+## Docker and Compose
+
+Apply these guidelines to containerized projects. Keep service names, ports
+and hardware requirements in the project documentation.
+
+- Give each independently deployed service a clear responsibility. Explain
+  what it owns, how it communicates and which data survives replacement.
+- Build for the target CPU from a reviewed base image. Use the dependency
+  lockfile, separate build tools from the runtime and document the update path.
+- Limit the build context to required files. Keep private configuration,
+  credentials, local dependencies and logs out of images and version control.
+- Run as an unprivileged user. Give each service only the mounts, write
+  access and published ports it needs. Verify file ownership on the host.
+- Document the restart policy, shutdown signals, log limits and recovery
+  from unavailable dependencies. Check process health and service readiness
+  separately.
+- Test with synthetic data and isolated ports before connecting hardware.
+  Document how to switch over, verify operation and roll back without
+  running competing instances against shared state.
+
 ## Library selection and code reuse
 
 - Prefer existing, proven implementations wherever practical.
