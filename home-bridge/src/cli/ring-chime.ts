@@ -13,7 +13,7 @@
  */
 
 import { playChime } from "../integrations/ring/chime.js";
-import { withRingSession } from "./ring-session.js";
+import { withRingSession } from "../integrations/ring/session.js";
 
 const args = process.argv.slice(2);
 if (args.length !== 0) {

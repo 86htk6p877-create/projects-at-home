@@ -18,6 +18,7 @@ export const HTTP_PORT = 8080;
 export const MAX_BODY_SIZE_BYTES = 64 * 1024;
 
 export const CHIME_COOLDOWN_MS = 30_000;
+export const DOOR_OPEN_SUPPRESSION_MS = 30_000;
 
 // Leave unset to accept all cameras. Keep real identifiers out of source control.
 export const CHIME_CAMERA_IDS = process.env.CHIME_CAMERA_IDS

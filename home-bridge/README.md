@@ -25,7 +25,6 @@ home-bridge/
 │   ├── cli/
 │   │   ├── ring-chime.ts     # Request audible playback
 │   │   ├── ring-monitor.ts   # Observe contact transitions
-│   │   ├── ring-session.ts   # Manage a Ring diagnostic session
 │   │   ├── ring-devices.ts   # Print a one-time device snapshot
 │   │   └── ring-auth.ts      # Interactive login and saved-token check
 │   ├── index.ts              # Connect the modules and start the server
@@ -39,6 +38,8 @@ home-bridge/
 │   │   ├── ring/
 │   │   │   ├── chime.ts      # Select the target and request playback
 │   │   │   ├── credentials.ts # Private refresh token storage
+│   │   │   ├── front-door.ts # Detect openings of the mapped contact
+│   │   │   ├── session.ts    # Manage authenticated Ring sessions
 │   │   │   ├── monitor.ts     # Filter repeated contact readings
 │   │   │   └── discovery.ts   # Read chimes, base stations and contacts
 │   │   └── unifi.ts          # Match webhook routes and identify crossings
@@ -71,7 +72,11 @@ flowchart TD
     Parse -->|Each person crossing| Log[Log person crossing]
     Log --> Camera{Camera eligible for chime?}
     Camera -->|No| Excluded[Log camera exclusion]
-    Camera -->|Yes| Cooldown{Shared cooldown active?}
+    Camera -->|Yes| ExitWindow{Door suppression active?}
+    Contact[Front door opens] --> Reset[Restart 30-second exit window]
+    Reset -.->|Updates deadline| ExitWindow
+    ExitWindow -->|Yes| Skip[Log recent door opening]
+    ExitWindow -->|No| Cooldown{Shared cooldown active?}
     Cooldown -->|Yes| Suppress[Log cooldown suppression]
     Cooldown -->|No| Start[Start 30-second cooldown]
     Start --> Simulate[Log simulated ring]
@@ -92,6 +97,30 @@ list of private `sourceEvent.camera` values. An empty list disables ringing.
 Keep identifiers out of version control.
 
 Standalone Ring cloud playback has been verified. Fully local control remains unverified.
+
+## Front door suppression
+
+At startup the [door monitor](src/integrations/ring/front-door.ts) reads
+`~/.config/home-bridge/devices.json`. Its `frontDoorSensor` field must contain
+the permanent Ring contact ID as a string. Keep this file private. A numbered
+contact label from discovery is temporary and cannot identify the door reliably.
+
+With a mapping, the receiver uses the saved Ring session. Stop other Ring
+commands first and wait for `Front door monitor connected`. Without a mapping,
+or if the initial connection fails, HTTP continues with camera filtering and
+cooldown only. Restart the receiver after correcting the configuration.
+
+A closed-to-open transition starts `DOOR_OPEN_SUPPRESSION_MS` (30 seconds)
+when the Pi receives the update. An initial open reading, duplicate update or
+door closing leaves the deadline unchanged. Reopening restarts the window.
+Crossings remain logged. The first matching reason wins in this order:
+camera exclusion, recent door opening, then chime cooldown. Only a simulated
+ring starts the cooldown. Both timers reset when the receiver restarts.
+
+For a live check with the alarm disarmed, open the door and cross the camera
+line. Expect `Chime suppressed: door recently opened`. Cross again after both
+windows expire and expect a simulated ring. If the camera event arrives before
+the cloud door update, the bridge cannot suppress that earlier crossing.
 
 ## Build and run
 
@@ -142,7 +171,8 @@ The directory and file use owner-only permissions. Keep the file private,
 including any temporary files left after an interruption. Never paste a token
 into a command, issue or log. If verification fails, check connectivity and
 file permissions before repeating login. These commands exit after one
-exchange. The running receiver does not yet renew credentials.
+exchange. Stop a receiver using the door monitor before running any Ring CLI
+command to avoid competing token updates.
 
 ### Token storage and recovery
 
@@ -190,7 +220,7 @@ To identify a contact, use a disarmed system and operate one door at a time.
 Watch for the same contact number to report `OPEN` and then `CLOSED`.
 Numbers apply to this run only. Press Ctrl+C to unsubscribe, disconnect
 and finish saving any rotated credentials. The 30-second discovery deadline
-applies to startup only. The receiver still has no door suppression logic.
+applies to startup only. The standalone monitor never starts suppression.
 
 ## Physical chime check
 
@@ -260,6 +290,7 @@ and check what a user would see. On Raspberry Pi OS the package is
 | --- | --- |
 | [Credential storage](tests/credentials.test.mjs) | Private permissions, recovery before and after replacement, overlapping reads, failed writes and link rejection |
 | [Chime playback](tests/chime.test.mjs) | Simulated target selection, request contents, timeout and failure handling |
+| [Door suppression](tests/front-door.test.mjs) | Sensor selection, reopening, reason priority and exact timer boundaries |
 | [Contact monitor](tests/monitor.test.mjs) | Initial states, duplicate updates, independent contacts, unknown readings and cleanup |
 | [Device discovery](tests/discovery.test.mjs) | Simulated device states, missing hub, offline hub, timeout, API failure, token updates and output redaction |
 | [HTTP receiver](tests/http.test.mjs) | GET routing, unmatched URLs, valid and malformed POST bodies and both sides of the 64 KiB limit |

@@ -3,15 +3,17 @@
  * @brief Start the Home Bridge webhook receiver.
  *
  * Responsibilities
- * - Connect the UniFi handler to the HTTP server and log startup.
+ * - Connect UniFi webhooks and optional Ring door events to the controller.
  *
  * Design considerations
- * - Importing this entry point opens a listener. Ring login runs separately.
+ * - The HTTP receiver remains available if the door monitor fails.
  *
  * Dependencies
- * - Receiver configuration, HTTP server, UniFi handler and logger.
+ * - HTTP server, UniFi and Ring integrations, controller and logger.
  */
 
+import { handleFrontDoorOpened } from "./core/controller.js";
+import { monitorFrontDoor } from "./integrations/ring/front-door.js";
 import { HTTP_HOST, HTTP_PORT } from "./config.js";
 import { createHttpServer } from "./http/server.js";
 import { handleUnifiRequest } from "./integrations/unifi.js";
@@ -19,6 +21,17 @@ import { log } from "./utils/logger.js";
 
 const server = createHttpServer(handleUnifiRequest);
 
+/** Closing the listener also releases the Ring subscription. */
+function shutdown(): void {
+    server.close();
+}
+
 server.listen(HTTP_PORT, HTTP_HOST, () => {
+    process.once("SIGINT", shutdown);
+    process.once("SIGTERM", shutdown);
+    const stopped = new Promise<void>(resolve => server.once("close", resolve));
+    monitorFrontDoor(handleFrontDoorOpened, stopped).catch(() => {
+        log("Door suppression unavailable: check sensor mapping and Ring connectivity");
+    });
     log(`Home Bridge listening on ${HTTP_HOST}:${HTTP_PORT}`);
 });

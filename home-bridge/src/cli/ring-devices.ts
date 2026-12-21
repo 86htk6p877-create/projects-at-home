@@ -13,7 +13,7 @@
  * - Shared Ring session and discovery adapter.
  */
 
-import { withRingSession } from "./ring-session.js";
+import { withRingSession } from "../integrations/ring/session.js";
 import { discoverDevices, type Inventory } from "../integrations/ring/discovery.js";
 
 /** Number devices for this run only. The order can change between snapshots. */
