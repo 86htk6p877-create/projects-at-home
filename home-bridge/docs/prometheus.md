@@ -1,11 +1,20 @@
-# Prometheus self-monitoring
+# Prometheus monitoring
 
 [Documentation index](../README.md#documentation) · [Grafana setup](grafana.md)
 
 Prometheus collects measurements and saves them with timestamps. Grafana
-queries those stored samples. The first target is Prometheus itself, so the
-graphs below describe one process on the Pi. Pi-wide and Home Bridge metrics
-are separate [roadmap items](../ROADMAP.md#phase-4--monitoring-and-dashboard).
+queries those stored samples. The examples below measure Prometheus itself.
+The [live dashboards](monitoring.md) also query the bridge once per second.
+Prometheus joins the existing `home-bridge_default` receiver network.
+Grafana stays on the monitoring network. Both networks can reach the
+Prometheus API, so keep untrusted containers off them.
+
+Start the [Docker receiver](docker.md) before starting Prometheus.
+For live metrics, set `BRIDGE_METRICS=1` in the private receiver environment
+file and deploy a metrics-capable image during an idle window. This enables
+`GET /metrics` on container port 9464. Leave that port unpublished.
+The camera webhook stays on its existing port. Stop monitoring before
+removing the receiver network. Verify `up{job="bridge"}` returns 1 in Explore.
 
 ## Start the collector
 
@@ -27,8 +36,8 @@ The [scrape configuration](../monitoring/prometheus.yml) samples the collector's
 own metrics every five seconds. Inside the collector, `localhost:9090` points
 back to itself. Inside Grafana, `localhost` means Grafana, so Grafana uses
 `http://prometheus:9090` on the shared Compose network. Docker publishes no
-Prometheus port on the host. Grafana remains reachable through the existing
-private port forward. TestData remains available for practice.
+Prometheus port on the host. Open Grafana through the private
+[Tailscale gateway](grafana.md#connect-through-tailscale). TestData remains available for practice.
 
 ## Explore real measurements
 

@@ -145,17 +145,23 @@ tracing enabled. Keep real timestamps and device details in private test notes.
       measurement method and retention targets. Scope this work to Home Bridge.
 - [ ] Record idle and active resource baselines before adding services.
       Repeat measurements after each addition.
-- [x] 4.2 Run [Grafana on loopback](docs/grafana.md) in Compose. Verify
+- [x] 4.2 Run [Grafana](docs/grafana.md) in Compose. Verify
       database readiness, login protection and a synthetic TestData query.
-- [ ] Confirm authenticated, encrypted viewer access before exposing any
-      live data to a phone.
+- [x] Enable Tailscale Serve with automatic Grafana Viewer sign-in. Verify
+      desktop and iPhone access, including cellular, and reject other identities.
+- [x] Restart the remote containers, verify Viewer access and retire the
+      Wi-Fi gateway. Confirm Grafana publishes no host port and direct
+      connections to both former dashboard ports fail on the Pi.
+- [x] Remove the retired Wi-Fi certificate profile on the iPhone. Verify
+      the dashboard is unavailable on home Wi-Fi with Tailscale off and
+      works after reconnecting.
 - [x] 4.3 Add [Prometheus](docs/prometheus.md) on the monitoring network and
       verify self-scraping, persistent samples and Grafana connectivity.
-- [ ] 4.4 Collect Pi and application resource measurements with minimal access.
-- [ ] 4.5 Build a first system dashboard and practice PromQL queries.
-- [ ] 4.6 Expose typed, read-only bridge metrics including independent
+- [x] 4.4 Collect Pi and application resource measurements with minimal access.
+- [x] 4.5 Build a first system dashboard and practice PromQL queries.
+- [x] 4.6 Expose typed, read-only bridge metrics including independent
       suppression gauges, playback outcomes and reading freshness.
-- [ ] 4.7 Build the iPhone overview. Verify [both live countdowns](docs/monitoring.md#walk-through-overlapping-timers),
+- [ ] 4.7 Verify the overview layout on iPhone. Check [both live countdowns](docs/monitoring.md#walk-through-overlapping-timers),
       stale data handling and reconnects. Measure one-second refresh overhead.
 - [ ] 4.8 Evaluate Alloy and Loki for collecting sanitized application events.
 - [ ] 4.9 Build activity history and diagnostics. Verify webhook processing

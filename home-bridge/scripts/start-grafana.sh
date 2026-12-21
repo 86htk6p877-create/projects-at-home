@@ -18,30 +18,22 @@ test -s "$private/admin-password"
 chmod 600 "$private/admin-password"
 printf 'GRAFANA_UID=%s\nGRAFANA_GID=%s\nGRAFANA_PRIVATE_DIR=%s\n' \
     "$(id -u)" "$(id -g)" "$private" > "$private/compose.env"
+python3 scripts/mobile-dashboards.py
 compose=(docker compose --env-file "$private/compose.env" -f compose.grafana.yaml)
 "${compose[@]}" config --quiet
 sudo "${compose[@]}" up -d grafana
 
-# Docker can accept connections before Grafana finishes database migrations.
-python3 - <<'CHECK'
-import json
-from http.client import HTTPException
-from time import monotonic, sleep
-from urllib.request import ProxyHandler, build_opener
-
-startup_seconds = 120
-deadline = monotonic() + startup_seconds
-client = build_opener(ProxyHandler({}))
-while monotonic() < deadline:
-    try:
-        with client.open("http://127.0.0.1:3000/api/health", timeout=3) as response:
-            health = json.load(response)
-        if health.get("database") == "ok":
-            print("Grafana", health["version"], "database ok")
-            break
-    except (OSError, HTTPException, ValueError):
-        pass
-    sleep(2)
-else:
-    raise SystemExit("Grafana did not become ready within two minutes. Check the Grafana service logs.")
-CHECK
+# Check readiness inside Grafana so the host needs no published HTTP port.
+for attempt in {1..60}; do
+    if sudo "${compose[@]}" exec -T grafana wget -T 3 -qO- http://127.0.0.1:3000/api/health 2>/dev/null |
+        python3 -c 'import json, sys
+health = json.loads(sys.stdin.read() or "{}")
+if health.get("database") != "ok":
+    sys.exit(1)
+print("Grafana", health["version"], "database ok")'; then
+        exit 0
+    fi
+    sleep 2
+done
+echo "Grafana did not become ready. Check the Grafana service logs." >&2
+exit 1

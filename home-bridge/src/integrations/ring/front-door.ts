@@ -51,7 +51,8 @@ function traceReading(state: ContactState, previous?: ContactState): void {
 export async function monitorFrontDoor(
     onState: (state: "open" | "closed") => void,
     stopped: Promise<void>,
-    setChime?: (device: Chime | undefined) => void
+    setChime?: (device: Chime | undefined) => void,
+    observe?: (state: ContactState) => void
 ): Promise<void> {
     const id = await loadSensorId();
     if (!id) {
@@ -90,7 +91,10 @@ export async function monitorFrontDoor(
                 refresh ??= setInterval(refreshDoor, DOOR_REFRESH_INTERVAL_MS);
             }
             onState(state);
-        }, stopped, process.env.TRACE_FRONT_DOOR === "1" ? traceReading : undefined);
+        }, stopped, (state, previous) => {
+            observe?.(state);
+            if (process.env.TRACE_FRONT_DOOR === "1") traceReading(state, previous);
+        });
         try {
             setChime?.({ ring: () => withDeadline(timeout => playChime(api, timeout)) });
             await watching;

@@ -30,7 +30,7 @@ remain independent of the chime.
 **Playback defaults to simulation.** The live deployment runs in Docker
 Compose and uses Ring's cloud for contact updates and playback. The webhook
 accepts unauthenticated requests, so keep it on a trusted network. Fully
-local operation and a monitoring dashboard are [future work](ROADMAP.md).
+local operation remains [future work](ROADMAP.md).
 
 ## How it works
 
@@ -101,7 +101,7 @@ For an existing deployment, see [Compose operations](docs/docker.md#operate-the-
 | Build, update or roll back the receiver | [Docker](docs/docker.md) |
 | Start Grafana and explore synthetic data | [Grafana setup](docs/grafana.md) |
 | Query real CPU and memory measurements from the collector | [Prometheus](docs/prometheus.md) |
-| Explore the proposed Grafana dashboard and live timers | [Monitoring plan](docs/monitoring.md) |
+| Check the door, live timers, activity and Pi resources | [Grafana dashboards](docs/monitoring.md) |
 | Check outstanding work and deferred hardware tests | [Roadmap](ROADMAP.md) |
 
 ## Project structure
@@ -109,7 +109,9 @@ For an existing deployment, see [Compose operations](docs/docker.md#operate-the-
 ```text
 home-bridge/
 ├── docs/                    # Guides by topic
+├── monitoring/              # Prometheus configuration and Grafana dashboards
 ├── src/
+│   ├── metrics.ts             # Private read-only measurements
 │   ├── cli/
 │   │   ├── ring-chime.ts     # Request audible playback
 │   │   ├── ring-monitor.ts   # Observe contact transitions

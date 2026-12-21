@@ -1,4 +1,4 @@
-# Independent lifecycle and network. No Ring files, Docker socket or bridge access.
+# Only Prometheus joins the receiver network. No secrets from Ring or Docker socket.
 name: home-bridge-monitoring
 services:
   grafana:
@@ -7,12 +7,11 @@ services:
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true
-    ports:
-      - "127.0.0.1:3000:3000"
     environment:
       GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/admin_password
       GF_AUTH_ANONYMOUS_ENABLED: "false"
       GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_MIN_REFRESH_INTERVAL: 1s
       GF_ANALYTICS_REPORTING_ENABLED: "false"
       GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
       GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
@@ -20,6 +19,8 @@ services:
     secrets:
       - admin_password
     volumes:
+      - ./monitoring/provider.yaml:/etc/grafana/provisioning/dashboards/home-bridge.yaml:ro
+      - ./monitoring/dashboards:/etc/home-bridge/dashboards:ro
       - type: bind
         source: ./monitoring/grafana-prometheus.yaml
         target: /etc/grafana/provisioning/datasources/prometheus.yaml
@@ -38,6 +39,7 @@ services:
         max-size: "5m"
         max-file: "3"
   prometheus:
+    networks: [default, receiver]
     image: prom/prometheus:v3.17.0@sha256:a6f2ddb4d32d78318cb4b13444db5bc15121785be19b74599ae1067a9a20761c
     # Use the image's non-root account and keep the API off host ports.
     cap_drop: [ALL]
@@ -62,3 +64,7 @@ volumes:
 secrets:
   admin_password:
     file: ${GRAFANA_PRIVATE_DIR:?Set a private path outside Git}/admin-password
+networks:
+  receiver:
+    external: true
+    name: home-bridge_default
