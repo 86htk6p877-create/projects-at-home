@@ -99,6 +99,7 @@ For an existing deployment, see [Compose operations](docs/docker.md#operate-the-
 | Authenticate, discover devices or configure the door contact | [Ring](docs/ring.md) |
 | Run offline checks or diagnose hardware behaviour | [Testing](docs/testing.md) |
 | Build, update or roll back the receiver | [Docker](docs/docker.md) |
+| Start Grafana and explore synthetic data | [Grafana setup](docs/grafana.md) |
 | Explore the proposed Grafana dashboard and live timers | [Monitoring plan](docs/monitoring.md) |
 | Check outstanding work and deferred hardware tests | [Roadmap](ROADMAP.md) |
 
@@ -132,6 +133,7 @@ home-bridge/
 │   └── utils/
 │       └── logger.ts         # Add local timestamps to log messages
 ├── tests/                   # Offline checks and simulated Ring responses
+├── compose.grafana.yaml     # Independent local dashboard service
 ├── compose.yaml             # Service, ports and persistent storage
 ├── Dockerfile               # Build and runtime image stages
 ├── .dockerignore            # Limit build inputs

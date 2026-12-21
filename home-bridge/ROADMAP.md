@@ -145,8 +145,10 @@ tracing enabled. Keep real timestamps and device details in private test notes.
       measurement method and retention targets. Scope this work to Home Bridge.
 - [ ] Record idle and active resource baselines before adding services.
       Repeat measurements after each addition.
-- [ ] 4.2 Run Grafana on loopback in Compose with synthetic data. Confirm
-      access controls before exposing any live data to a phone.
+- [x] 4.2 Run [Grafana on loopback](docs/grafana.md) in Compose. Verify
+      database readiness, login protection and a synthetic TestData query.
+- [ ] Confirm authenticated, encrypted viewer access before exposing any
+      live data to a phone.
 - [ ] 4.3 Add Prometheus on the internal network and verify scrape health.
 - [ ] 4.4 Collect Pi and application resource measurements with minimal access.
 - [ ] 4.5 Build a first system dashboard and practice PromQL queries.

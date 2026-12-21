@@ -16,7 +16,8 @@ first. Before proposing or editing a change, read each applicable guide.
   contact updates, read [Ring](docs/ring.md).
 - For deployment, read [installation](docs/installation.md) and the
   [Docker plan](docs/docker.md). Include the Ring guide for token persistence.
-- For monitoring, read the [monitoring plan](docs/monitoring.md) and the
+- For monitoring, read the [monitoring plan](docs/monitoring.md) and
+  [Grafana setup](docs/grafana.md). Check the
   [controller rules](docs/architecture.md) before changing metrics or timers.
 - For code changes and diagnostics, read [testing](docs/testing.md).
   Check the roadmap for hardware tests that remain deferred.

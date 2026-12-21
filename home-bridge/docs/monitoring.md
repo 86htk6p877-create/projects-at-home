@@ -2,9 +2,10 @@
 
 [Documentation index](../README.md#documentation) · [Implementation sequence](../ROADMAP.md#phase-4--monitoring-and-dashboard)
 
-**Design proposal.** Today the bridge writes [rotating Docker logs](docker.md#view-receiver-logs).
-The services and metrics below are planned. They have no role in deciding
-whether a chime should sound.
+The bridge writes [rotating Docker logs](docker.md#view-receiver-logs).
+Use the [Grafana setup](grafana.md) for a separate local instance with
+synthetic data. The live panels and collectors below are planned. Monitoring
+has no role in deciding whether a chime should sound.
 
 ## What should I see on my phone?
 
