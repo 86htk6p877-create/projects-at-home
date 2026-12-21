@@ -20,6 +20,19 @@ import { loadRefreshToken, saveRefreshToken } from "./credentials.js";
 const COMMAND_TIMEOUT_MS = 30_000;
 useLogger({ logInfo() {}, logError() {} });
 
+/** Each operation needs a fresh deadline even in a long-running session. */
+export async function withDeadline<T>(run: (deadline: Promise<never>) => Promise<T>): Promise<T> {
+    let timer: NodeJS.Timeout | undefined;
+    try {
+        const timeout = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error("timeout")), COMMAND_TIMEOUT_MS);
+        });
+        return await run(timeout);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 /** Serialize token updates and finish pending writes even if the command fails. */
 export async function withRingSession<T>(
     operation: (api: RingApi, deadline: Promise<never>) => Promise<T>
@@ -33,14 +46,9 @@ export async function withRingSession<T>(
         });
     });
 
-    let timer: NodeJS.Timeout | undefined;
     try {
-        const timeout = new Promise<never>((_, reject) => {
-            timer = setTimeout(() => reject(new Error("timeout")), COMMAND_TIMEOUT_MS);
-        });
-        return await operation(api, timeout);
+        return await withDeadline(deadline => operation(api, deadline));
     } finally {
-        clearTimeout(timer);
         api.disconnect();
         subscription.unsubscribe();
         await writes;

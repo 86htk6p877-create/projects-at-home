@@ -18,7 +18,9 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { withContacts, type ContactState } from "./discovery.js";
 import { watchContacts } from "./monitor.js";
-import { withRingSession } from "./session.js";
+import type { Chime } from "../../core/controller.js";
+import { playChime } from "./chime.js";
+import { withDeadline, withRingSession } from "./session.js";
 import { log } from "../../utils/logger.js";
 
 /** Treat a missing file as opt-out. Reject malformed or blank identifiers. */
@@ -39,7 +41,11 @@ async function loadSensorId(): Promise<string | undefined> {
 }
 
 /** Keep the selected sensor subscribed until the receiver stops. */
-export async function monitorFrontDoor(onOpen: () => void, stopped: Promise<void>): Promise<void> {
+export async function monitorFrontDoor(
+    onOpen: () => void,
+    stopped: Promise<void>,
+    setChime?: (device: Chime | undefined) => void
+): Promise<void> {
     const id = await loadSensorId();
     if (!id) {
         log("Door suppression disabled: no sensor configured");
@@ -51,9 +57,15 @@ export async function monitorFrontDoor(onOpen: () => void, stopped: Promise<void
 
         let previous: ContactState | undefined;
         log("Front door monitor connected");
-        await watchContacts(matches, ({ state }) => {
+        const watching = watchContacts(matches, ({ state }) => {
             if (previous === "closed" && state === "open") onOpen();
             previous = state;
         }, stopped);
+        try {
+            setChime?.({ ring: () => withDeadline(timeout => playChime(api, timeout)) });
+            await watching;
+        } finally {
+            setChime?.(undefined);
+        }
     }));
 }

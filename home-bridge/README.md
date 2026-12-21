@@ -2,7 +2,7 @@
 
 Home Bridge receives UniFi Protect camera events on a Raspberry Pi.
 The first goal is to sound a second-generation Ring Chime when a person
-crosses a virtual line. **The webhook receiver currently simulates ringing.**
+crosses a virtual line. **Playback defaults to simulation.**
 
 ## How it works
 
@@ -61,7 +61,7 @@ camera ID for each person crossing to the controller. An HTTP 200 response
 confirms the request was processed, even if no trigger qualified.
 All cameras are eligible by default. If `CHIME_CAMERA_IDS` is set, only
 cameras on that list can trigger the chime.
-The dashed arrow shows the planned connection to the physical chime.
+The receiver can share its Ring session with the motion chime.
 
 ```mermaid
 flowchart TD
@@ -78,14 +78,30 @@ flowchart TD
     ExitWindow -->|Yes| Skip[Log recent door opening]
     ExitWindow -->|No| Cooldown{Shared cooldown active?}
     Cooldown -->|Yes| Suppress[Log cooldown suppression]
-    Cooldown -->|No| Start[Start 30-second cooldown]
-    Start --> Simulate[Log simulated ring]
-    Start -.-> Ring["Ring Chime (planned)"]
+    Cooldown -->|No| Ready{Simulation or live monitor ready?}
+    Ready -->|No| SkipLive[Skip playback]
+    Ready -->|Yes| Start[Start 30-second cooldown]
+    Start -->|Default| Simulate[Log simulated ring]
+    Start -->|Live| Ring[Request motion sound]
 ```
+
+## Live motion chime
+
+Run `LIVE_CHIME=1 npm start` after building to enable audible playback for
+this process. Stop standalone Ring commands first. Wait for the front door
+monitor to connect. In live mode the receiver skips crossings until the
+monitor is ready. Missing configuration or failed startup leaves playback
+disabled. An interrupted sensor stream may delay or miss an opening.
+
+Use only on a trusted network. Anyone able to send a matching POST can
+trigger playback. Keep the listener private. The bridge checks for one
+Chime v2 and requests motion once. HTTP acknowledgement is independent of
+Ring acceptance. A failed or timed-out attempt still consumes the cooldown.
+Press Ctrl+C and run `npm start` to resume simulation.
 
 ## Shared chime cooldown
 
-For POST events, the first eligible person crossing logs a simulated ring.
+For POST events, the first eligible person crossing triggers the selected mode.
 All cameras share one 30-second window measured from that decision. Later
 crossings are logged without extending the window. At exactly 30 seconds
 another crossing can ring. Restarting the process clears the cooldown.
@@ -108,18 +124,23 @@ contact label from discovery is temporary and cannot identify the door reliably.
 With a mapping, the receiver uses the saved Ring session. Stop other Ring
 commands first and wait for `Front door monitor connected`. Without a mapping,
 or if the initial connection fails, HTTP continues with camera filtering and
-cooldown only. Restart the receiver after correcting the configuration.
+cooldown in simulation mode only. Restart the receiver after correcting the configuration.
 
 A closed-to-open transition starts `DOOR_OPEN_SUPPRESSION_MS` (30 seconds)
 when the Pi receives the update. An initial open reading, duplicate update or
 door closing leaves the deadline unchanged. Reopening restarts the window.
 Crossings remain logged. The first matching reason wins in this order:
-camera exclusion, recent door opening, then chime cooldown. Only a simulated
-ring starts the cooldown. Both timers reset when the receiver restarts.
+camera exclusion, recent door opening, then chime cooldown. Only a playback decision
+starts the cooldown. Both timers reset when the receiver restarts.
+
+Each timed suppression logs its reason at the start and end, even without
+another crossing. Reopening replaces the pending door expiry message.
+When windows overlap, each end message applies only to the named reason.
+The cooldown starts before cloud acknowledgement.
 
 For a live check with the alarm disarmed, open the door and cross the camera
 line. Expect `Chime suppressed: door recently opened`. Cross again after both
-windows expire and expect a simulated ring. If the camera event arrives before
+windows expire and expect one ring in the selected mode. If the camera event arrives before
 the cloud door update, the bridge cannot suppress that earlier crossing.
 
 ## Build and run
@@ -289,6 +310,8 @@ and check what a user would see. On Raspberry Pi OS the package is
 | Test | Behaviour checked |
 | --- | --- |
 | [Credential storage](tests/credentials.test.mjs) | Private permissions, recovery before and after replacement, overlapping reads, failed writes and link rejection |
+| [Suppression logs](tests/suppression-logs.test.mjs) | Independent expiry messages and door timer resets |
+| [Live controller](tests/live-chime.test.mjs) | Readiness, pending playback, failure and suppression |
 | [Chime playback](tests/chime.test.mjs) | Simulated target selection, request contents, timeout and failure handling |
 | [Door suppression](tests/front-door.test.mjs) | Sensor selection, reopening, reason priority and exact timer boundaries |
 | [Contact monitor](tests/monitor.test.mjs) | Initial states, duplicate updates, independent contacts, unknown readings and cleanup |
