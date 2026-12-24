@@ -38,9 +38,13 @@ test("A mapped open contact stays suppressed until a confirmed close plus 30 sec
     const ready = Promise.withResolvers();
     const stop = Promise.withResolvers();
     t.mock.timers.enable({ apis: ["setInterval"] });
-    const requestList = t.mock.fn(async () => { throw new Error("offline"); });
+    const requestList = t.mock.fn(async () => {});
     const contact = {
-        location: { requestList }, assetId: "hub",
+        location: {
+            requestList, offlineAssets: [],
+            onConnected: { subscribe: () => ({ unsubscribe() {} }) },
+            onSessionInfo: { subscribe: () => ({ unsubscribe() {} }) }
+        }, assetId: "hub",
         zid: "entry", deviceType: "sensor.contact", data: { faulted: true },
         onData: {
             subscribe(listener) {
@@ -77,7 +81,7 @@ test("A mapped open contact stays suppressed until a confirmed close plus 30 sec
         t.mock.timers.tick(30000);
         assert.deepEqual(requestList.mock.calls[0].arguments, ["DeviceInfoDocGetList", "hub"]);
         await Promise.resolve();
-        assert.match(logs.at(-1), /refresh failed/);
+        assert.match(logs.at(-1), /Requesting Ring contact refresh/);
         cross(45000, "door", "door open");
         update(false);
         update(false);
@@ -87,7 +91,6 @@ test("A mapped open contact stays suppressed until a confirmed close plus 30 sec
             "open (initial)", "closed (changed)", "closed (duplicate)", "open (changed)"
         ]);
         assert.equal(logs.filter(line => line.endsWith("Front door closed")).length, 1);
-        update(undefined);
         cross(80000, "door", "door open");
         // A missed close is recovered when the hub list refresh emits a closed reading.
         requestList.mock.mockImplementation(async () => update(false));
@@ -106,4 +109,106 @@ test("A mapped open contact stays suppressed until a confirmed close plus 30 sec
     t.mock.timers.tick(60000);
     assert.equal(requestList.mock.callCount(), 2);
     assert.equal(disconnect.mock.callCount(), 1);
+});
+
+test("Startup outage, socket loss and stale contact readings require a new snapshot", { timeout: 5000 }, async t => {
+    const dir = await setup(t);
+    await writeFile(join(dir, "devices.json"), '{"frontDoorSensor":"entry"}');
+    await writeFile(join(dir, "ring-refresh-token"), "dummy-token");
+    t.mock.timers.enable({ apis: ["setTimeout", "setInterval"] });
+    const stop = Promise.withResolvers();
+    let retry = Promise.withResolvers();
+    let connected = Promise.withResolvers();
+    let device;
+    let sessions = 0;
+    let readers = 0;
+    let current;
+    const states = [];
+    const logs = [];
+    t.mock.method(console, "log", line => logs.push(line));
+
+    /** Each new location must supply its own contact reading. */
+    function stream() {
+        let next;
+        return {
+            subscribe(fn) {
+                next = fn;
+                return { unsubscribe() { next = undefined; } };
+            },
+            emit(value) { next?.(value); }
+        };
+    }
+    t.mock.method(RingApi.prototype, "fetchRingDevices", async () => {
+        if (++sessions === 1) throw new Error("private-network-error");
+        return { chimes: [], baseStations: [{ location_id: "fixture" }] };
+    });
+    t.mock.method(RingApi.prototype, "fetchRawLocations", async () => [{ location_id: "fixture" }]);
+    t.mock.method(Location.prototype, "disconnect", () => {});
+    t.mock.method(Location.prototype, "getDevices", async () => {
+        const location = {
+            offlineAssets: [], onConnected: stream(), onSessionInfo: stream(),
+            requestList: t.mock.fn(async () => {})
+        };
+        const onData = stream();
+        const subscribe = onData.subscribe;
+        onData.subscribe = fn => {
+            readers++;
+            const sub = subscribe(fn);
+            connected.resolve();
+            return { unsubscribe() { readers--; sub.unsubscribe(); } };
+        };
+        current = { location, onData, zid: "entry", assetId: "hub",
+            deviceType: "sensor.contact", data: { faulted: false } };
+        return [current];
+    });
+    const run = monitorFrontDoor(state => states.push(state), stop.promise,
+        value => { device = value; }, undefined, () => retry.resolve());
+
+    /** Retry notification follows teardown, before the next five-second delay. */
+    async function reconnect() {
+        await Promise.race([retry.promise, run]);
+        assert.equal(device, undefined);
+        assert.equal(readers, 0);
+        connected = Promise.withResolvers();
+        retry = Promise.withResolvers();
+        t.mock.timers.tick(5000);
+        await Promise.race([connected.promise, run]);
+        assert.equal(readers, 1);
+        assert.equal(device, undefined);
+    }
+
+    try {
+        await reconnect();
+        current.onData.emit({ faulted: false });
+        assert.ok(device);
+        const old = current;
+        old.location.onConnected.emit(false);
+        assert.equal(device, undefined);
+        await reconnect();
+        old.onData.emit({ faulted: false });
+        assert.equal(device, undefined);
+        current.onData.emit({ faulted: true });
+        assert.deepEqual(states, ["closed", "open"]);
+        current.location.requestList.mock.mockImplementation(async () => { throw Error("offline"); });
+        t.mock.timers.tick(30000);
+        await reconnect();
+        assert.ok(logs.some(line => line.includes("refresh failed")));
+        current.onData.emit({ faulted: false });
+        t.mock.timers.tick(120000);
+        assert.equal(current.location.requestList.mock.callCount(), 1);
+        t.mock.timers.tick(30000);
+        await reconnect();
+        current.onData.emit({ faulted: false });
+        current.location.onSessionInfo.emit([{ assetUuid: "hub", connectionStatus: "unknown" }]);
+        await reconnect();
+        current.onData.emit({ faulted: undefined });
+        await retry.promise;
+        assert.equal(device, undefined);
+        assert.doesNotMatch(logs.join(" "), /private-network-error|dummy-token/);
+    } finally {
+        stop.resolve();
+        await run;
+    }
+    assert.equal(readers, 0);
+    assert.equal(sessions, 6);
 });

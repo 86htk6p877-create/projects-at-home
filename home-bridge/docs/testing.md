@@ -74,7 +74,8 @@ and check what a user would see. On Raspberry Pi OS the package is
 | [Suppression logs](../tests/suppression-logs.test.mjs) | Independent expiry messages and door timer resets |
 | [Live controller](../tests/live-chime.test.mjs) | Readiness, pending playback, failure and suppression |
 | [Chime playback](../tests/chime.test.mjs) | Simulated target selection, request contents, timeout and failure handling |
-| [Door suppression](../tests/front-door.test.mjs) | Initial open, missed close recovery, polling cleanup and timer boundaries |
+| [Ring recovery](../tests/ring-recovery.test.mjs) | Capped retry delays, reset after recovery, shutdown and credential rejection |
+| [Door suppression](../tests/front-door.test.mjs) | Initial open, missed close, socket and hub loss, missing replies, fresh readings and cleanup |
 | [Contact monitor](../tests/monitor.test.mjs) | Initial states, duplicate updates, independent contacts, unknown readings and cleanup |
 | [Device discovery](../tests/discovery.test.mjs) | Simulated device states, missing hub, offline hub, timeout, API failure, token updates and output redaction |
 | [HTTP receiver](../tests/http.test.mjs) | GET routing, unmatched URLs, valid and malformed POST bodies and both sides of the 64 KiB limit |
@@ -151,6 +152,65 @@ For a live check with the alarm disarmed and tracing enabled, follow these steps
 
 If a camera event arrives before the cloud door update, the bridge cannot
 suppress that earlier crossing.
+
+## System journal
+
+The Pi uses a local override in
+`/etc/systemd/journald.conf.d/90-home-bridge-persistent.conf`. It applies to
+the operating system. Docker application logs retain their own rotation rules.
+
+```ini
+[Journal]
+Storage=persistent
+SystemMaxUse=100M
+SystemMaxFileSize=8M
+```
+
+The 100 MiB target bounds retained system logs. Active files can temporarily
+take usage over the target. After changing the override, restart only
+`systemd-journald` and use `sudo journalctl --flush` to copy runtime entries
+to disk. Logs from earlier volatile boots cannot be recovered this way.
+
+```sh
+sudo journalctl --disk-usage
+sudo journalctl --list-boots
+sudo journalctl -b -1 -u NetworkManager -u ssh -u docker --no-pager
+sudo journalctl -b -1 -k --no-pager
+```
+
+The first two commands show storage and available boots. The last two
+show service and kernel messages from the previous boot. Use `-b 0` for
+the current boot. Keep raw journals private. Compare their timestamps with
+[receiver logs](docker.md#view-receiver-logs) and the access point history.
+
+## Connectivity outage tests
+
+These are acceptance criteria. Run each case separately in an agreed
+hardware window with physical access or an independent recovery path.
+Use a reversible, time-limited interruption scoped to the Pi or receiver.
+Keep the alarm disarmed during door tests. Leave the alarm base station,
+other household clients and UniFi push settings alone.
+
+Before each case, confirm normal readings, both timers idle, SSH, the
+Tailscale dashboard and the receiver's diagnostic GET. Record start,
+loss, restoration and first successful reading times privately. Allow
+at least three minutes of disruption to exercise repeated retries. Restore
+connectivity even if a check fails. Record any manual intervention as
+a failed unattended recovery.
+
+| Case | Procedure and expected result |
+| --- | --- |
+| Wi-Fi lost during operation | Make the access point unavailable to the Pi only. Restore it without touching the Pi. Verify automatic association, DHCP, SSH, Tailscale, fresh Grafana samples, UniFi delivery and Ring readings. |
+| Wi-Fi absent at boot | Start the Pi without Wi-Fi and restore it after startup. Verify the same checks without logging in to start services. Check the previous boot journal and confirm the receiver is reachable at the configured webhook address. |
+| Ring lost during operation | Keep the LAN and internet available to the rest of the Pi. Interrupt the receiver's Ring cloud traffic, including existing sessions. Verify SSH, Grafana and diagnostic GET remain available. Open the door while disconnected and keep it open through recovery. Expect unavailable status after loss is detected and a fresh open reading before playback resumes. |
+| Ring absent at startup | With only Ring traffic blocked, start the receiver once. Verify HTTP stays responsive and retry delays increase to the cap. Restore access and verify token reuse, a fresh reading and a single subscription without restarting or signing in again. |
+
+After each recovery, confirm no queued chime sounds and no duplicate
+sessions appear. Check suppression while open, close the door, verify the
+30-second hold and then cross both camera lines within one cooldown.
+Expect two detections and one audible chime. Confirm UniFi push delivery.
+Check that monitoring reports fresh data after reconnection. Record missed
+events separately because the receiver cannot guarantee delivery during loss.
 
 ## Test the receiver
 

@@ -74,7 +74,9 @@ start no timers. The separate chime cooldown still starts on a playback decision
 While open, the bridge requests a fresh hub device list every 30 seconds
 (`DOOR_REFRESH_INTERVAL_MS`). The Ring library feeds the results through
 the same contact subscription as normal updates. A recovered close starts
-the full exit window at receipt. Unknown readings and failed refreshes
-preserve the last known state. A stale hub or loss of connectivity can
-therefore leave playback suppressed. A refresh cannot recover a complete
+the full exit window at receipt. After two minutes without a reading,
+the monitor requests a hub list even if the last state was closed.
+A missing reply after 30 seconds, an unknown reading or a failed refresh
+disables live playback and starts [Ring recovery](ring.md#automatic-recovery).
+The last known door state remains available for reconciliation. A refresh cannot recover a complete
 open-close cycle missed between snapshots.

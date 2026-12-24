@@ -13,6 +13,7 @@
  * - Ring client, token store and Node.js timers.
  */
 
+import { RingSetupError } from "./recovery.js";
 import { RingApi } from "ring-client-api";
 import { useLogger } from "ring-client-api/util";
 import { loadRefreshToken, saveRefreshToken } from "./credentials.js";
@@ -37,7 +38,10 @@ export async function withDeadline<T>(run: (deadline: Promise<never>) => Promise
 export async function withRingSession<T>(
     operation: (api: RingApi, deadline: Promise<never>) => Promise<T>
 ): Promise<T> {
-    const api = new RingApi({ refreshToken: await loadRefreshToken() });
+    const refreshToken = await loadRefreshToken().catch(() => {
+        throw new RingSetupError("Cannot read Ring credentials");
+    });
+    const api = new RingApi({ refreshToken });
     let writes = Promise.resolve();
     let storageFailed = false;
     const subscription = api.onRefreshTokenUpdated.subscribe(({ newRefreshToken }) => {
@@ -54,7 +58,7 @@ export async function withRingSession<T>(
         await writes;
         if (storageFailed) {
             console.error("Failed to save the updated Ring token. Check storage before retrying.");
-            process.exitCode = 1;
+            throw new RingSetupError("Cannot persist Ring credentials");
         }
     }
 }

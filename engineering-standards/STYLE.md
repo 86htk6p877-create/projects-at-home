@@ -89,6 +89,19 @@ and hardware requirements in the project documentation.
 - Keep credentials out of source, fixtures and logs. Log only the fields
   needed for diagnosis.
 
+## Network recovery
+
+- Treat a missing network at startup and a dropped connection during use
+  as separate failure cases. Keep independent local functions available.
+- Bound connection attempts with timeouts. Retry transient failures with
+  capped backoff and cancel pending retries on shutdown. Prevent concurrent
+  sessions and distinguish invalid credentials from temporary outages.
+- After reconnecting, refresh remote state before declaring it current.
+  Avoid replaying actions whose outcome is uncertain.
+- Record failures and recovery without secrets. Plan bounded diagnostics
+  that survive a restart where appropriate. Test recovery without manual
+  intervention and keep a separate way to regain access during outage tests.
+
 ## Tests
 
 ### What to retain
